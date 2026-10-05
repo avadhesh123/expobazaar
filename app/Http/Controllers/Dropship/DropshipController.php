@@ -19,16 +19,25 @@ class DropshipController extends Controller
             'dropship_file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
         ]);
 
+        $activeCompany = session('active_company');
+
         $file = $request->file('dropship_file');
-        $path = $file->store('temp', 'local');
-        $fullPath = storage_path('app/' . $path);
+        // $path = $file->store('temp', 'local');
+        // $fullPath = storage_path('app/' . $path);
+
+        $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+        $ext = $file->getClientOriginalExtension();
+        $fileName = $originalName . '_' . $activeCompany . '_' . date('Y-m-d_His') . '.' . $ext;
+
+        $path = $file->storeAs('dropship-uploads/' . date('Y-m'), $fileName, \App\Helpers\FileStorage::disk());
+        $fullPath = $file->getRealPath();
 
         try {
             $spreadsheet = IOFactory::load($fullPath);
             $sheet = $spreadsheet->getActiveSheet();
             $rows = $sheet->toArray();
 
-            @unlink($fullPath);
+            //@unlink($fullPath);
 
             $created = 0;
             $updated = 0;
@@ -37,7 +46,7 @@ class DropshipController extends Controller
             foreach ($rows as $key => $row) {
                 if ($key === 0) {
                     continue;
-                } // Skip header
+                }
 
                 $vendorSku = trim($row[0] ?? '');
                 $productName = trim($row[1] ?? '');
@@ -54,16 +63,14 @@ class DropshipController extends Controller
                 $vendor = Vendor::where('company_name', 'LIKE', "%{$vendorName}%")->first();
 
                 if (!$vendor) {
-                    $errors[] = "Row " . ($key + 1) . ": Vendor not found - {$vendorName}";
+                    $errors[] = "Row " . ($key + 1) . ": Vendor not found - " . \Str::limit($vendorName, 30);
                     continue;
                 }
 
-                // Create or Update Product
-                $product = Product::updateOrCreate(
-                    ['vendor_sku' => $vendorSku],
+                $product = Product::withoutGlobalScopes()->updateOrCreate(
+                    ['sku' => $vendorSku, 'company_code' => $activeCompany],
                     [
                         'name' => $productName,
-                        'sku' => $vendorSku,           // or generate unique SKU
                         'vendor_id' => $vendor->id,
                         'vendor_sku' => $vendorSku,
                         'vendor_payout_price' => $vendorPayoutPrice,
@@ -71,13 +78,11 @@ class DropshipController extends Controller
                     ]
                 );
 
-                // Create/Update Inventory (Main Warehouse)
                 $inventory = Inventory::updateOrCreate(
-                    ['product_id' => $product->id, 'warehouse_id' => 1], // Default Warehouse
+                    ['product_id' => $product->id, 'warehouse_id' => 1, 'company_code' => $activeCompany],
                     ['quantity' => $qty]
                 );
 
-                // Log
                 InventoryLog::create([
                     'product_id' => $product->id,
                     'warehouse_id' => 1,
@@ -92,10 +97,22 @@ class DropshipController extends Controller
                 $product->wasRecentlyCreated ? $created++ : $updated++;
             }
 
-            return back()->with('success', "$created products created, $updated updated. Inventory updated successfully.");
+            $msg = "{$created} products created, {$updated} updated. Inventory updated.";
 
+            // Store errors in cache (not session) to prevent logout
+            if (!empty($errors)) {
+                $msg .= ' ' . count($errors) . ' error(s).';
+                $errorKey = 'upload_errors_' . auth()->id() . '_' . time();
+                \Cache::put($errorKey, array_slice($errors, 0, 20), now()->addMinutes(10));
+
+                return back()->with('success', $msg)->with('error_key', $errorKey);
+            }
+
+            return back()->with('success', $msg);
         } catch (\Exception $e) {
-            return back()->with('error', 'Upload failed: ' . $e->getMessage());
+            // @unlink($fullPath);
+            \App\Helpers\FileStorage::delete($path);
+            return back()->with('error', 'Upload failed: ' . \Str::limit($e->getMessage(), 150));
         }
     }
 }

@@ -751,14 +751,22 @@ class VendorController extends Controller
 
             \DB::commit();
 
+
             $msg = "Offer sheet uploaded with " . count($validatedItems) . " products.";
             if (!empty($errors)) {
                 $msg .= ' ' . count($errors) . ' row(s) skipped.';
+                $errorKey = 'upload_errors_' . auth()->id() . '_' . time();
+                \Cache::put($errorKey, array_slice($errors, 0, 20), now()->addMinutes(10));
+
+                return redirect()->route('vendor.offer-sheets.show', $offerSheet)
+                    ->with('success', $msg)
+                    ->with('error_key', $errorKey);
             }
 
             return redirect()->route('vendor.offer-sheets.show', $offerSheet)
-                ->with('success', $msg)
-                ->with('upload_errors', $errors);
+                ->with('success', $msg);
+
+
         } catch (\Exception $e) {
             \DB::rollBack();
             \Log::error('Offer sheet creation failed: ' . $e->getMessage());

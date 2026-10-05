@@ -11,13 +11,16 @@ class DropshipController extends Controller
 {
     public function index()
     {
+        $activeCompany = session('active_company');
+
         $stats = [
-            'total_products'  => Product::where('status', 'dropship')->count(),
-            'total_vendors'   => Product::where('status', 'dropship')->distinct('vendor_id')->count('vendor_id'),
-            'total_inventory' => Inventory::whereHas('product', fn($q) => $q->where('status', 'dropship'))->sum('available_quantity'),
+            'total_products'  => Product::where('status', 'dropship')->where('company_code', $activeCompany)->count(),
+            'total_vendors'   => Product::where('status', 'dropship')->where('company_code', $activeCompany)->distinct('vendor_id')->count('vendor_id'),
+            'total_inventory' => Inventory::whereHas('product', fn ($q) => $q->where('status', 'dropship'))->sum('available_quantity'),
         ];
 
         $products = Product::where('status', 'dropship')
+            ->where('company_code', $activeCompany)
             ->with('vendor', 'category')
             ->latest()
             ->paginate(30);
@@ -56,25 +59,32 @@ class DropshipController extends Controller
             'Content-Disposition' => 'attachment; filename="Dropship-Inventory-Update-Template.csv"',
         ]);
     }
-
     public function uploadProducts(Request $request)
     {
         $request->validate([
-            'company_code' => 'required|in:2000,2100,2200,2400',
+          //  'company_code' => 'required|in:2000,2100,2200,2400',
             'product_file' => 'required|file|max:10240',
         ]);
 
+        $activeCompany = session('active_company');
         $file = $request->file('product_file');
+
         $ext = strtolower($file->getClientOriginalExtension());
         if (!in_array($ext, ['csv', 'xlsx', 'xls'])) {
             return back()->with('error', 'File must be CSV or XLSX.');
         }
 
+        $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+        $fileName = $originalName . '_' . $activeCompany . '_' . date('Y-m-d_His') . '.' . $ext;
+        $path = $file->storeAs('dropship-uploads/' . date('Y-m'), $fileName, \App\Helpers\FileStorage::disk());
+
         try {
             $rows = $this->readFile($file->getRealPath(), $ext);
-            if (count($rows) < 2) return back()->with('error', 'File is empty.');
+            if (count($rows) < 2) {
+                return back()->with('error', 'File is empty.');
+            }
 
-            $result = $this->processProductRows($rows, $request->company_code);
+            $result = $this->processProductRows($rows, $activeCompany);
 
             ActivityLog::log('uploaded', 'dropship', auth()->user(), null, [
                 'company_code' => $request->company_code,
@@ -83,20 +93,30 @@ class DropshipController extends Controller
                 'errors' => count($result['errors']),
             ], "Dropship: {$result['created']} created, {$result['updated']} updated");
 
-            return back()->with('upload_result', $result)->with(
-                $result['created'] + $result['updated'] > 0 ? 'success' : 'error',
-                "{$result['created']} created, {$result['updated']} updated from {$result['total_rows']} rows." .
-                    (count($result['errors']) > 0 ? ' ' . json_encode($result['errors']) . ' error(s).' : '')
-            );
+            $msg = "{$result['created']} created, {$result['updated']} updated from {$result['total_rows']} rows.";
+
+            if (!empty($result['errors'])) {
+                $msg .= ' ' . count($result['errors']) . ' error(s).';
+                $errorKey = 'upload_errors_' . auth()->id() . '_' . time();
+                \Cache::put($errorKey, array_slice($result['errors'], 0, 30), now()->addMinutes(10));
+
+                return back()
+                    ->with($result['created'] + $result['updated'] > 0 ? 'success' : 'error', $msg)
+                    ->with('error_key', $errorKey);
+            }
+
+            return back()->with('success', $msg);
+
         } catch (\Exception $e) {
+            \App\Helpers\FileStorage::delete($path);
             \Log::error('Dropship upload failed: ' . $e->getMessage());
-            return back()->with('error', 'Upload failed: ' . $e->getMessage());
+            return back()->with('error', 'Upload failed: ' . \Str::limit($e->getMessage(), 150));
         }
     }
 
     private function processProductRows(array $rows, string $companyCode): array
     {
-        $header = array_map(fn($h) => strtolower(trim($h ?? '')), $rows[0]);
+        $header = array_map(fn ($h) => strtolower(trim($h ?? '')), $rows[0]);
         $colMap = [];
         $aliases = [
             'vendor_name' => ['vendor name', 'vendor', 'vendor_name'],
@@ -147,13 +167,15 @@ class DropshipController extends Controller
 
         $missing = [];
         foreach (['vendor_name', 'sku', 'name', 'sap_code'] as $req) {
-            if (!isset($colMap[$req])) $missing[] = $req;
+            if (!isset($colMap[$req])) {
+                $missing[] = $req;
+            }
         }
         if (!empty($missing)) {
             return ['created' => 0, 'updated' => 0, 'errors' => ['Missing columns: ' . implode(', ', $missing)], 'total_rows' => 0];
         }
 
-        $get = fn($row, $key) => isset($colMap[$key]) ? trim($row[$colMap[$key]] ?? '') : '';
+        $get = fn ($row, $key) => isset($colMap[$key]) ? trim($row[$colMap[$key]] ?? '') : '';
         $created = 0;
         $updated = 0;
         $errors = [];
@@ -169,7 +191,9 @@ class DropshipController extends Controller
             $row = $rows[$i];
             $rowNum = $i + 1;
             $sku = $get($row, 'sku');
-            if (empty($sku)) continue;
+            if (empty($sku)) {
+                continue;
+            }
 
             $vendorName = $get($row, 'vendor_name');
             $productName = $get($row, 'name');
@@ -188,13 +212,14 @@ class DropshipController extends Controller
             //     continue;
             // }
 
-            $product = Product::where('sku', $sku)->first();
+
+            $product = Product::withoutGlobalScopes()->where('sku', $sku)->where('company_code', $companyCode)->first();
             if ($product) {
                 $errors[] = "Row {$rowNum}: SKU '{$sku}' is already in use.It is used by {$product->name})";
                 continue;
             }
 
-            $sapCode = Product::where('sap_code', $get($row, 'sap_code'))->first();
+            $sapCode = Product::withoutGlobalScopes()->where('sap_code', $get($row, 'sap_code'))->where('company_code', $companyCode)->first();
             if ($sapCode) {
                 $errors[] = "Row {$rowNum}: SAP Code '{$get($row, 'sap_code')}' is already in use.It is used by {$sapCode->name} (SKU: {$sapCode->sku})";
                 continue;
@@ -229,17 +254,39 @@ class DropshipController extends Controller
                     'currency' => $get($row, 'currency') ?: $currency,
                 ];
 
-                if ($get($row, 'barcode')) $productData['barcode'] = $get($row, 'barcode');
-                if ($get($row, 'description')) $productData['description'] = $get($row, 'description');
-                if ($get($row, 'material')) $productData['material'] = $get($row, 'material');
-                if ($get($row, 'color')) $productData['color'] = $get($row, 'color');
-                if ($get($row, 'length')) $productData['length'] = floatval($get($row, 'length'));
-                if ($get($row, 'width')) $productData['width'] = floatval($get($row, 'width'));
-                if ($get($row, 'height')) $productData['height'] = floatval($get($row, 'height'));
-                if ($get($row, 'weight')) $productData['weight'] = floatval($get($row, 'weight'));
-                if ($get($row, 'hsn')) $productData['hsn_code'] = $get($row, 'hsn');
-                if ($get($row, 'vendor_wsp')) $productData['vendor_wsp'] = floatval($get($row, 'vendor_wsp'));
-                if ($get($row, 'eb_wsp')) $productData['eb_wsp'] = floatval($get($row, 'eb_wsp'));
+                if ($get($row, 'barcode')) {
+                    $productData['barcode'] = $get($row, 'barcode');
+                }
+                if ($get($row, 'description')) {
+                    $productData['description'] = $get($row, 'description');
+                }
+                if ($get($row, 'material')) {
+                    $productData['material'] = $get($row, 'material');
+                }
+                if ($get($row, 'color')) {
+                    $productData['color'] = $get($row, 'color');
+                }
+                if ($get($row, 'length')) {
+                    $productData['length'] = floatval($get($row, 'length'));
+                }
+                if ($get($row, 'width')) {
+                    $productData['width'] = floatval($get($row, 'width'));
+                }
+                if ($get($row, 'height')) {
+                    $productData['height'] = floatval($get($row, 'height'));
+                }
+                if ($get($row, 'weight')) {
+                    $productData['weight'] = floatval($get($row, 'weight'));
+                }
+                if ($get($row, 'hsn')) {
+                    $productData['hsn_code'] = $get($row, 'hsn');
+                }
+                if ($get($row, 'vendor_wsp')) {
+                    $productData['vendor_wsp'] = floatval($get($row, 'vendor_wsp'));
+                }
+                if ($get($row, 'eb_wsp')) {
+                    $productData['eb_wsp'] = floatval($get($row, 'eb_wsp'));
+                }
 
                 if ($get($row, 'fob')) {
                     $productData['fob_price'] = floatval($get($row, 'fob'));
@@ -248,7 +295,9 @@ class DropshipController extends Controller
                 $l = floatval($get($row, 'length')) / 100;
                 $w = floatval($get($row, 'width')) / 100;
                 $h = floatval($get($row, 'height')) / 100;
-                if ($l > 0 && $w > 0 && $h > 0) $productData['cbm'] = round($l * $w * $h, 6);
+                if ($l > 0 && $w > 0 && $h > 0) {
+                    $productData['cbm'] = round($l * $w * $h, 6);
+                }
 
                 $productData['product_details_dropship'] = json_encode([
                     'product_finish' => ($get($row, 'product_finish')) ? $get($row, 'product_finish') : null,
@@ -313,6 +362,8 @@ class DropshipController extends Controller
             'update_mode'    => 'required|in:add,set',
         ]);
 
+        $activeCompany = session('active_company');
+
         $file = $request->file('inventory_file');
         $ext = strtolower($file->getClientOriginalExtension());
         if (!in_array($ext, ['csv', 'xlsx', 'xls'])) {
@@ -321,14 +372,20 @@ class DropshipController extends Controller
 
         try {
             $rows = $this->readFile($file->getRealPath(), $ext);
-            if (count($rows) < 2) return back()->with('error', 'File is empty.');
+            if (count($rows) < 2) {
+                return back()->with('error', 'File is empty.');
+            }
 
-            $header = array_map(fn($h) => strtolower(trim($h ?? '')), $rows[0]);
+            $header = array_map(fn ($h) => strtolower(trim($h ?? '')), $rows[0]);
             $skuCol = null;
             $qtyCol = null;
             foreach ($header as $i => $h) {
-                if (in_array($h, ['vendor sku', 'sku', 'style code'])) $skuCol = $i;
-                if (in_array($h, ['quantity', 'qty', 'stock'])) $qtyCol = $i;
+                if (in_array($h, ['vendor sku', 'sku', 'style code'])) {
+                    $skuCol = $i;
+                }
+                if (in_array($h, ['quantity', 'qty', 'stock'])) {
+                    $qtyCol = $i;
+                }
             }
             if ($skuCol === null || $qtyCol === null) {
                 return back()->with('error', 'File must have "Vendor SKU" and "Quantity" columns.');
@@ -345,21 +402,25 @@ class DropshipController extends Controller
                 $rowNum = $i + 1;
                 $sku = trim($row[$skuCol] ?? '');
                 $qty = intval($row[$qtyCol] ?? 0);
-                if (empty($sku)) continue;
+                if (empty($sku)) {
+                    continue;
+                }
                 if ($qty < 0) {
                     $errors[] = "Row {$rowNum}: Invalid quantity.";
                     continue;
                 }
 
-                $product = Product::where('sku', $sku)->first();
+                $product = Product::withoutGlobalScopes()->where('sku', $sku)->where('company_code', $activeCompany)->first();
+
+                //$product = Product::where('sku', $sku)->first();
                 if (!$product) {
                     $errors[] = "Row {$rowNum}: SKU '{$sku}' not found.";
                     continue;
                 }
-                $companyCode =  $product->company_code;
+                //$companyCode =  $product->company_code;
 
                 $inventory = Inventory::firstOrCreate(
-                    ['product_id' => $product->id, 'warehouse_id' => $warehouseId, 'company_code' => $companyCode],
+                    ['product_id' => $product->id, 'warehouse_id' => $warehouseId, 'company_code' => $activeCompany],
                     ['quantity' => 0, 'reserved_quantity' => 0, 'available_quantity' => 0, 'received_date' => now()]
                 );
 
@@ -406,7 +467,9 @@ class DropshipController extends Controller
             ], "Dropship inventory: {$updated} SKUs ({$mode})");
 
             $msg = "{$updated} SKU(s) updated.";
-            if (!empty($errors)) $msg .= ' ' . count($errors) . ' error(s).';
+            if (!empty($errors)) {
+                $msg .= ' ' . count($errors) . ' error(s).';
+            }
 
             return back()->with('inventory_result', ['updated' => $updated, 'errors' => $errors])
                 ->with($updated > 0 ? 'success' : 'error', $msg);
@@ -426,14 +489,21 @@ class DropshipController extends Controller
         }
         $rows = [];
         if (($handle = fopen($fullPath, 'r')) !== false) {
-            while (($row = fgetcsv($handle)) !== false) $rows[] = $row;
+            while (($row = fgetcsv($handle)) !== false) {
+                $rows[] = $row;
+            }
             fclose($handle);
         }
         return $rows;
     }
     public function downloadProducts()
     {
-        $products = Product::where('status', 'dropship')->with('vendor')->orderBy('sku')->get();
+
+        $activeCompany = session('active_company');
+
+        //  $products = Product::where('status', 'dropship')->with('vendor')->orderBy('sku')->get();
+
+        $products = Product::withoutGlobalScopes()->where('status', 'dropship')->where('company_code', $activeCompany)->with('vendor')->orderBy('sku')->get();
 
         $csv = "SKU,Product Name,Vendor Name,Description,Category,Material,Color,Length (inch),Width (inch),Height (inch),Weight (kg),CBM,HSN Code,FOB Price,Currency,SAP Code,Stock Qty,Company Code,Status,Created\n";
 
@@ -470,10 +540,11 @@ class DropshipController extends Controller
 
     public function downloadInventory(Request $request)
     {
-        $inventory = Inventory::whereHas('product', fn($q) => $q->where('status', 'dropship'))
+        $activeCompany = session('active_company');
+        $inventory = Inventory::whereHas('product', fn ($q) => $q->where('status', 'dropship')->where('company_code', $activeCompany))
             ->with('product.vendor', 'warehouse')
-            ->when($request->company_code, fn($q, $v) => $q->where('company_code', $v))
-            ->when($request->warehouse_id, fn($q, $v) => $q->where('warehouse_id', $v))
+            ->when($activeCompany, fn ($q, $v) => $q->where('company_code', $v))
+            ->when($request->warehouse_id, fn ($q, $v) => $q->where('warehouse_id', $v))
             ->get();
 
         $csv = "SKU,Product Name,Vendor Name,Warehouse,Quantity,Reserved,Available,Received Date,Company Code\n";

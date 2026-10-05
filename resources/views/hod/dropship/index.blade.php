@@ -3,6 +3,18 @@
 @section('page-title', 'Dropship — Product & Inventory Management')
 
 @section('content')
+{{-- Upload errors from Cache --}}
+@if(session('error_key'))
+@php $uploadErrors = \Cache::pull(session('error_key')); @endphp
+    @if($uploadErrors)
+    <div style="margin-bottom:1rem;padding:.6rem;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;max-height:200px;overflow-y:auto;">
+        <strong style="font-size:.78rem;color:#dc2626;">{{ count($uploadErrors) }} error(s):</strong>
+        @foreach($uploadErrors as $err)
+        <div style="font-size:.72rem;padding:.15rem 0;border-bottom:1px solid #fecaca;color:#991b1b;">{{ $err }}</div>
+        @endforeach
+    </div>
+    @endif
+@endif
 <div style="display:flex;gap:1rem;margin-bottom:1.25rem;">
     <div class="kpi-card" style="flex:1;border-left:3px solid #1e40af;">
         <div class="kpi-label">Dropship Products</div>
@@ -27,12 +39,12 @@
         <form method="POST" action="{{ route('hod.dropship.upload.products') }}" enctype="multipart/form-data">
             @csrf
             <div style="display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-end;">
-                <div><label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Company *</label><select name="company_code" required style="padding:.4rem .5rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;">
+                <!-- <div><label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Company *</label><select name="company_code" required style="padding:.4rem .5rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;">
                         <option value="2100" selected>2100</option>
                         <option value="2200">2200</option>
                         <option value="2400">2400</option>
-                    </select></div>
-                <div style="flex:1;min-width:200px;"><label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Product File *</label><input type="file" name="product_file" required accept=".csv,.xlsx" style="font-size:.82rem;"></div>
+                    </select></div> -->
+                 <div style="flex:1;min-width:200px;"><label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Product File *</label><input type="file" name="product_file" required accept=".csv,.xlsx" style="font-size:.82rem;"></div>
                 <button type="submit" class="btn btn-primary" onclick="return confirm('Upload dropship products?')"><i class="fas fa-upload"></i> Upload</button>
             </div>
         </form>
@@ -58,9 +70,11 @@
             </div>
         </div>
         @if(!empty($r['errors']))<div style="max-height:150px;overflow-y:auto;background:#fef2f2;padding:.5rem;border-radius:4px;font-size:.72rem;">@foreach($r['errors'] as $err)<div style="padding:.15rem 0;border-bottom:1px solid #fecaca;color:#dc2626;">{{ $err }}</div>@endforeach</div>@endif
+
     </div>
 </div>
 @endif
+
 
 <div class="card" style="margin-bottom:1.25rem;">
     <div class="card-header">
@@ -112,7 +126,7 @@
 @endif
 
 <div class="card">
-     <div class="card-header">
+    <div class="card-header">
         <h3><i class="fas fa-list" style="margin-right:.5rem;color:#1e3a5f;"></i> Dropship Products</h3>
         <div style="display:flex;gap:.4rem;align-items:center;">
             <span style="font-size:.78rem;color:#64748b;">{{ $products->total() }} products</span>

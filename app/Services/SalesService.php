@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\{Order, OrderItem, Customer, SalesChannel, Product, FinanceReceivable, Inventory, InventoryLog, ActivityLog, User};
 use Illuminate\Support\Facades\DB;
+use App\Services\OrderAllocationService;
 
 class SalesService
 {
@@ -46,7 +47,7 @@ class SalesService
         $fyShort = substr($fy, 2, 2) . substr($fy, -2);
         $prefix = "EB{$companyCode}{$fyShort}";
 
-        $lastNum = Order::where('invoice_number', 'LIKE', "{$prefix}%")
+        $lastNum = Order::withoutGlobalScopes()->where('invoice_number', 'LIKE', "{$prefix}%")
             ->max(DB::raw("CAST(SUBSTRING(invoice_number, " . (strlen($prefix) + 1) . ") AS UNSIGNED)")) ?? 0;
 
         return $prefix . str_pad($lastNum + 1, 4, '0', STR_PAD_LEFT);
@@ -55,14 +56,6 @@ class SalesService
     /**
      * Generate order number: ORD-CompanyCode-Sequence
      */
-    public function generateOrderNumber17092026(string $companyCode): string
-    {
-        $count = Order::where('company_code', $companyCode)->count() + 1;
-        return 'ORD-' . $companyCode . '-' . str_pad($count, 6, '0', STR_PAD_LEFT);
-    }
-
-
-
     public function generateOrderNumber(string $companyCode): string
     {
         $prefix = 'ORD-' . $companyCode . '-';
@@ -112,6 +105,9 @@ class SalesService
      */
     public function createOrder(array $orderData, array $items, string $companyCode, int  $warehouseId, ?string $uploadDate = null): Order
     {
+
+        \Log::channel('daily')->info("[ALLOCATION] Order   allocated".json_encode($orderData));
+
         return DB::transaction(function () use ($orderData, $items, $companyCode, $warehouseId, $uploadDate) {
 
             $currency = $this->getCurrency($companyCode);
@@ -188,6 +184,22 @@ class SalesService
             // Create finance receivable
             $this->createReceivable($order, $channel);
 
+            // Allocate from GRN (FIFO) + store in order_item_allocations
+            try {
+
+\Log::error("[ALLOCATION] Starting for {$order->order_number}");
+
+                \Log::channel('daily')->info("[ALLOCATION] Starting for {$order->order_number}");
+                $allocationService = new OrderAllocationService();
+                $result = $allocationService->allocateOrder($order);
+                \Log::channel('daily')->info("[ALLOCATION] Result for {$order->order_number}: " . json_encode($result));
+ 
+\Log::error("[ALLOCATION] Starting for {$order->order_number}". json_encode($result));
+
+            } catch (\Exception $e) {
+                \Log::channel('daily')->warning("[ALLOCATION] Order {$order->order_number}: " . $e->getMessage());
+            }
+
             return $order;
         });
     }
@@ -218,7 +230,7 @@ class SalesService
             ]);
         }
 
-        Product::where('id', $productId)->decrement('stock_quantity', $qty);
+        Product::withoutGlobalScopes()->where('id', $productId)->decrement('stock_quantity', $qty);
     }
 
     /**
@@ -446,27 +458,27 @@ class SalesService
         // ── Step 2: Validate inventory for entire PO before creating ──
         $created = 0;
 
+        OrderAllocationService::resetBatchTracker();
+
         foreach ($grouped as $poNumber => $group) {
             $warehouseId = $group['order_data']['warehouse_id'];
             $poValid = true;
 
-            // Check ALL items in this PO have sufficient stock
-            foreach ($group['items'] as $item) {
-                $availableStock = \App\Models\Inventory::where('product_id', $item['product']->id)
-                    ->where('warehouse_id', $item['warehouse_id'])
-                    ->where('company_code', $companyCode)
-                    ->sum('available_quantity');
+            // Validate GRN stock for ALL items before creating order
+            $allocationService = new OrderAllocationService();
+            $stockCheck = $allocationService->validateStock($group['items'], $companyCode, $warehouseId);
 
-                if ($availableStock < $item['qty']) {
-                    $errors[] = "PO '{$poNumber}' SKIPPED — SKU '{$item['sku']}' (Row {$item['row_num']}): insufficient inventory at warehouse. Available: {$availableStock}, Ordered: {$item['qty']}.";
-                    $poValid = false;
-                    break; // Skip entire PO
-                }
+            if (!$stockCheck['valid']) {
+                $errors[] = "PO '{$poNumber}' SKIPPED — " . implode('; ', $stockCheck['errors']);
+                $poValid = false;
             }
 
             if (!$poValid) {
                 continue;
             }
+
+            // Reserve batch qty (so next order in same upload sees reduced available)
+            $allocationService->reserveBatchQty($group['items'], $companyCode);
 
             try {
                 $group['order_data']['total_amount'] = $group['total_amount'];
@@ -497,7 +509,7 @@ class SalesService
             $rowNum = $idx + 1;
             $poNumber = trim($orderData['platform_order_id']);
             $warehouseIdNumber = trim($orderData['warehouse_id_number']);
-            $existing = Order::where('platform_order_id', $poNumber)->where('company_code', $companyCode)->first();
+            $existing = Order::withoutGlobalScopes()->where('platform_order_id', $poNumber)->where('company_code', $companyCode)->first();
             if ($existing) {
                 $errors[] = "Row {$rowNum}: PO '{$poNumber}' already exists.";
                 continue;
@@ -524,7 +536,7 @@ class SalesService
                 $qty = intval($itemData['quantity']);
                 $unitPrice = floatval($itemData['unit_price']);
 
-                $product = Product::where(['sku' => $sku, 'company_code' => $companyCode])->first();
+                $product = Product::withoutGlobalScopes()->where(['sku' => $sku, 'company_code' => $companyCode])->first();
                 if (!$product) {
                     $errors[] = "Row {$rowNum}: SKU '{$sku}' not found for company '{$companyCode}'.";
                     $hasError = true;
@@ -546,14 +558,6 @@ class SalesService
                     $hasError = true;
                     break;
                 }
-
-                // $availableStock = Inventory::where('product_id', $product->id)
-                //     ->where('company_code', $companyCode)->sum('available_quantity');
-                // if ($availableStock < $qty) {
-                //     $errors[] = "Row {$rowNum}: SKU '{$sku}' insufficient inventory. Available: {$availableStock}, Ordered: {$qty}.";
-                //     $hasError = true;
-                //     break;
-                // }
 
                 $lineTotal = round($unitPrice * $qty, 2);
                 $totalAmount += $lineTotal;
@@ -683,7 +687,7 @@ class SalesService
                         ]);
                     }
 
-                    Product::where('id', $item->product_id)->decrement('stock_quantity', $shippedQty);
+                    Product::withoutGlobalScopes()->where('id', $item->product_id)->decrement('stock_quantity', $shippedQty);
                 }
             }
 
@@ -740,7 +744,7 @@ class SalesService
         if ($order->current_status === 'returned') {
             $updateData['status'] = 'returned';
         }
-                                            
+
         // If ship_date is null/empty → status = open
         // (introduced 27-Sep-2026 – recommendation Mr. Umang)
         $shipDate = array_key_exists('ship_date', $data)

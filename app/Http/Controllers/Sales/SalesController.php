@@ -180,7 +180,7 @@ class SalesController extends Controller
         // AJAX SKU check
         if ($request->has('check_sku')) {
             $sku = trim($request->check_sku);
-            $product = \App\Models\Product::where(['sku' => $sku, 'company_code' => $activeCode])->first();
+            $product = \App\Models\Product::withoutGlobalScopes()->where(['sku' => $sku, 'company_code' => $activeCode])->first();
             if ($product) {
                 $stock = \App\Models\Inventory::where('product_id', $product->id)->sum('available_quantity');
                 return response()->json([
@@ -322,16 +322,10 @@ class SalesController extends Controller
                 'errors' => count($result['errors']),
             ], "Sales data uploaded: {$result['created']} orders created");
 
-            // return back()->with('upload_result', $result)->with(
-            //     $result['created'] > 0 ? 'success' : 'error',
-            //     "{$result['created']} order(s) created from {$result['total_rows']} rows." .
-            //         (count($result['errors']) > 0 ? ' ' . implode(", ", $result['errors']) : '')
-            // );
-
             // Build message
             $errorCount = count($result['errors'] ?? []);
             $msg = "{$result['created']} order(s) created from {$result['total_rows']} rows." .
-                ($errorCount > 0 ? " {$errorCount} error(s)." : '');
+                ($errorCount > 0 ? " {$errorCount} error(s)." : '') ;
 
             // Store errors in cache if any (not session)
             if ($errorCount > 0) {
@@ -344,17 +338,6 @@ class SalesController extends Controller
             }
 
             return back()->with($result['created'] > 0 ? 'success' : 'error', $msg);
-
-            // return back()
-            //     ->with(
-            //         $result['created'] > 0 ? 'success' : 'error',
-            //         "{$result['created']} order(s) created from {$result['total_rows']} rows." .
-            //         (count($result['errors']) > 0 ? ' ' . count($result['errors']) . ' error(s).' : '')
-            //     )
-            //     ->with('upload_errors', array_slice($result['errors'] ?? [], 0, 10))
-            //     ->with('created_count', $result['created'] ?? 0)
-            //     ->with('skipped_count', $result['skipped'] ?? 0);
-
 
         } catch (\Exception $e) {
             \Log::error('Sales upload failed: ' . $e->getMessage());
@@ -475,24 +458,8 @@ class SalesController extends Controller
     public function orderManagement(Request $request)
     {
         $activeCompany = session('active_company');
-        // $orders = Order::with('items.product', 'salesChannel', 'warehouse')
-        //     ->where(function ($q) {
-        //         $q->whereNotNull('tracking_id')->where('tracking_id', '!=', '');
-        //     })
-        //     ->where('company_code', $activeCompany)
-        //     ->when($request->channel_id, fn ($q, $v) => $q->where('sales_channel_id', $v))
-        //     ->when($request->status, fn ($q, $v) => $q->where('status', $v))
-        //     ->when($request->search, fn ($q, $v) => $q->where(function ($q2) use ($v) {
-        //         $q2->where('platform_order_id', 'like', "%{$v}%")
-        //             ->orWhere('tracking_id', 'like', "%{$v}%")
-        //             ->orWhere('invoice_number', 'like', "%{$v}%");
-        //     }))
-        //     ->latest('ship_date')->latest('shipped_date')
-        //     ->paginate(30)->withQueryString();
+
         $orders = Order::with('items.product', 'salesChannel', 'warehouse')
-            // ->where(function ($q) {
-            //     $q->whereNotNull('tracking_id')->where('tracking_id', '!=', '');
-            // })
             ->where('company_code', $activeCompany)
             ->when(
                 $request->status,
@@ -613,61 +580,62 @@ class SalesController extends Controller
             'reason' => 'required|string|min:5|max:500',
         ]);
 
-        // Only allow cancellation for specific statuses
         if (!in_array($order->status, ['pending', 'open', 'label_created', 'processing'])) {
             return response()->json([
                 'success' => false,
                 'message' => 'This order cannot be cancelled at its current status.'
             ], 422);
         }
-        //         echo '<pre>';
-        // print_r($order->items);
-        // exit;
+
         $oldStatus = $order->status;
 
         \DB::beginTransaction();
         try {
+            // Deallocate — restore GRN sold_qty
+            $allocationService = new \App\Services\OrderAllocationService();
+            $allocationService->deallocateOrder($order);
+
             foreach ($order->items as $item) {
-                $qty = $item->shipped_qty;
+                $qty = intval($item->shipped_qty > 0 ? $item->shipped_qty : $item->quantity);
+                if ($qty <= 0 || !$item->product_id) {
+                    continue;
+                }
+
                 $inventory = \App\Models\Inventory::where('product_id', $item->product_id)
                     ->where('warehouse_id', $order->warehouse_id)
                     ->where('company_code', $order->company_code)
                     ->first();
 
-                file_put_contents(storage_path('logs/cancel-orders.log'), print_r($inventory, true) . "\n", FILE_APPEND);
-
                 if ($inventory) {
+                    $prevQty = intval($inventory->quantity);
+                    $prevAvail = intval($inventory->available_quantity);
+
                     $inventory->increment('quantity', $qty);
                     $inventory->increment('available_quantity', $qty);
 
                     \App\Models\InventoryLog::record($inventory, 'order_canceled_restock', $qty, [
-                        'description'    => "Restocked {$qty} units of {$item->sku} from canceled order {$order->order_number}",
+                        'description'    => "Restocked {$qty} units of {$item->sku} from cancelled order {$order->order_number}",
                         'reference_type' => 'order_canceled_restock',
                         'reference_id'   => $order->id,
                         'reference_code' => $order->order_number,
                     ]);
 
-                    file_put_contents(storage_path('logs/cancel-orders.log'), "Restocked {$qty} units of {$item->sku} from canceled order {$order->order_number}" . "\n", FILE_APPEND);
-
-                    \App\Models\Product::where('id', $item->product_id)->increment('stock_quantity', $qty);
+                    \App\Models\Product::withoutGlobalScopes()->where('id', $item->product_id)->increment('stock_quantity', $qty);
                 }
-
-                // $item->update(['restock' => true, 'restocked_qty' => $qty]);
             }
 
-            // $order->update([
-            //     'status'           => 'cancelled',
-            //     'cancellation_reason' => $request->reason,
-            //     'cancelled_at'     => now(),
-            //     'cancelled_by'     => auth()->id(),
-            // ]);
+            $order->update([
+                'status'              => 'cancelled',
+                'cancellation_reason' => $request->reason,
+                'cancelled_at'        => now(),
+                'cancelled_by'        => auth()->id(),
+            ]);
 
-            \App\Models\ActivityLog::log('order_cancellation', 'order', $order ?? auth()->user(), [$oldStatus], [
-                'status' => 'cancelled',
-                'reason' => $request->reason,
-                'user_id' => auth()->id()
-            ], "Order #{$order->order_number} cancelled by user");
-
+            \App\Models\ActivityLog::log('order_cancellation', 'order', $order, [$oldStatus], [
+                'status'  => 'cancelled',
+                'reason'  => $request->reason,
+                'user_id' => auth()->id(),
+            ], "Order #{$order->order_number} cancelled — {$request->reason}");
 
             \DB::commit();
 
@@ -865,6 +833,8 @@ class SalesController extends Controller
                 'created_by'         => auth()->id(),
             ]);
 
+            $allocationService = new \App\Services\OrderAllocationService();
+
             foreach ($returnItems as $itemData) {
                 $orderItem = $order->items->firstWhere('product_id', $itemData['product_id']);
                 if (!$orderItem) {
@@ -872,10 +842,13 @@ class SalesController extends Controller
                 }
                 $returnQty = intval($itemData['return_qty'] ?? 0);
                 $unitPrice = floatval($orderItem->unit_price);
-                $returnAmount = round($unitPrice * $returnQty, 2);
-                $totalReturnAmount += $returnAmount;
                 $sku = $orderItem->sku ?? $orderItem->product->sku ?? '—';
                 $condition = $itemData['condition_status'] ?? 'good';
+
+                // Process return via allocation service (restores GRN sold_qty + gets correct WSP)
+                $returnResult = $allocationService->processReturn($order, $itemData['product_id'], $returnQty);
+                $returnAmount = $returnResult['return_amount'] ?? round(floatval($orderItem->unit_price) * $returnQty, 2);
+                $totalReturnAmount += $returnAmount;
 
                 // Create return item
                 \App\Models\OrderReturnItem::create([
@@ -884,7 +857,7 @@ class SalesController extends Controller
                     'product_id'       => $itemData['product_id'],
                     'sku'              => $sku,
                     'return_qty'       => $returnQty,
-                    'unit_price'       => $unitPrice,
+                    'unit_price'       => $returnAmount > 0 && $returnQty > 0 ? round($returnAmount / $returnQty, 2) : floatval($orderItem->unit_price),
                     'return_amount'    => $returnAmount,
                     'condition_status' => $condition,
                 ]);
@@ -1072,7 +1045,7 @@ class SalesController extends Controller
                         'reference_code' => $orderReturn->return_number,
                     ]);
 
-                    \App\Models\Product::where('id', $returnItem->product_id)->increment('stock_quantity', $qty);
+                    \App\Models\Product::withoutGlobalScopes()->where('id', $returnItem->product_id)->increment('stock_quantity', $qty);
                 }
 
                 $returnItem->update(['restock' => true, 'restocked_qty' => $qty]);
@@ -1097,104 +1070,89 @@ class SalesController extends Controller
     public function deleteOrder(\App\Models\Order $order)
     {
         if (!auth()->user()->isAdmin() && !\App\Services\PermissionService::can(auth()->user(), 'sales.orders.delete')) {
-            abort(403, 'You do not have permission to delete orders.');
+            abort(403);
         }
 
         $orderNumber = $order->order_number;
-        $itemCount = $order->items()->count();
         $restoredItems = [];
+        $itemCount = $order->items()->count();
 
         \DB::transaction(function () use ($order, &$restoredItems) {
+            // 1. Remove allocations + restore GRN sold_qty
+            $allocationService = new \App\Services\OrderAllocationService();
+            $allocationService->deallocateOrder($order);
+
+            // 2. Restore inventory
             foreach ($order->items as $item) {
                 $qty = intval($item->shipped_qty > 0 ? $item->shipped_qty : $item->quantity);
-                $sku = $item->sku ?? ($item->product->sku ?? '—');
+                $sku = $item->sku ?? '—' ;
 
-                if ($qty <= 0 || !$item->product_id) {
-                    continue;
+                if ($qty > 0 && $item->product_id) {
+                    $inv = \App\Models\Inventory::where('product_id', $item->product_id)
+                        ->where('warehouse_id', $order->warehouse_id)
+                        ->first();
+                    if ($inv) {
+                        $prevQty = intval($inv->quantity);
+                        $prevAvail = intval($inv->available_quantity);
+                        $inv->increment('quantity', $qty);
+                        $inv->increment('available_quantity', $qty);
+                        $updatedQty = $prevQty + $qty;
+
+                        \DB::table('inventory_logs')->insert([
+                            'product_id'         => $item->product_id,
+                            'warehouse_id'       => $order->warehouse_id,
+                            'company_code'       => $order->company_code,
+                            'sku'                => $item->sku ?? '',
+                            'action'             => 'order_deleted',
+                            'description'        => "Order {$order->order_number} deleted — qty restored",
+                            'previous_quantity'  => $prevQty,
+                            'change_quantity'    => $qty,
+                            'updated_quantity'   => $prevQty + $qty,
+                            'previous_available' => $prevAvail,
+                            'change_available'   => $qty,
+                            'updated_available'  => $prevAvail + $qty,
+                            'previous_reserved'  => intval($inv->reserved_quantity ?? 0),
+                            'change_reserved'    => 0,
+                            'updated_reserved'   => intval($inv->reserved_quantity ?? 0),
+                            'reference_type'     => 'App\\Models\\Order',
+                            'reference_id'       => $order->id,
+                            'reference_code'     => $order->order_number,
+                            'performed_by'       => auth()->id(),
+                            'ip_address'         => request()->ip(),
+                            'metadata'           => json_encode(['reason' => 'Order deleted']),
+                            'created_at'         => now(),
+                        ]);
+
+                        $restoredItems[] = [
+                                            'sku'      => $sku,
+                                            'qty'      => $qty,
+                                            'inv_from' => $prevQty,
+                                            'inv_to'   => $updatedQty,
+                                        ];
+
+                    }
                 }
-
-                $inventory = \App\Models\Inventory::where('product_id', $item->product_id)
-                    ->where('warehouse_id', $order->warehouse_id)
-                    ->first();
-
-                if (!$inventory) {
-                    continue;
-                }
-
-                // Capture before values
-                $prevQty = intval($inventory->quantity);
-                $prevAvailable = intval($inventory->available_quantity);
-                $prevReserved = intval($inventory->reserved_quantity ?? 0);
-
-                // Restore inventory
-                $inventory->increment('quantity', $qty);
-                $inventory->increment('available_quantity', $qty);
-
-                // After values
-                $updatedQty = $prevQty + $qty;
-                $updatedAvailable = $prevAvailable + $qty;
-
-                // Inventory log
-                \DB::table('inventory_logs')->insert([
-                    'product_id'          => $item->product_id,
-                    'warehouse_id'        => $order->warehouse_id,
-                    'company_code'        => $order->company_code,
-                    'sku'                 => $sku,
-                    'action'              => 'order_deleted',
-                    'description'         => "Order {$order->order_number} deleted — qty restored",
-                    'previous_quantity'   => $prevQty,
-                    'change_quantity'     => $qty,
-                    'updated_quantity'    => $updatedQty,
-                    'previous_available'  => $prevAvailable,
-                    'change_available'    => $qty,
-                    'updated_available'   => $updatedAvailable,
-                    'previous_reserved'   => $prevReserved,
-                    'change_reserved'     => 0,
-                    'updated_reserved'    => $prevReserved,
-                    'reference_type'      => 'App\\Models\\Order',
-                    'reference_id'        => $order->id,
-                    'reference_code'      => $order->order_number,
-                    'performed_by'        => auth()->id(),
-                    'ip_address'          => request()->ip(),
-                    'metadata'            => json_encode([
-                        'order_status'    => $order->status,
-                        'shipped_qty'     => intval($item->shipped_qty),
-                        'ordered_qty'     => intval($item->quantity),
-                        'restored_qty'    => $qty,
-                        'platform_order'  => $order->platform_order_id,
-                        'channel'         => $order->salesChannel->name ?? null,
-                    ]),
-                    'created_at'          => now(),
-                ]);
-
-                $restoredItems[] = [
-                    'sku'      => $sku,
-                    'qty'      => $qty,
-                    'inv_from' => $prevQty,
-                    'inv_to'   => $updatedQty,
-                ];
             }
 
-            // Delete order items then order
+            // 3. Delete order items + order
             $order->items()->delete();
             $order->delete();
         });
 
-        // Activity log
+
         \App\Models\ActivityLog::log('deleted', 'order', $order, null, [
-            'order_number'    => $orderNumber,
-            'company_code'    => $order->company_code,
-            'platform_order'  => $order->platform_order_id,
-            'status_at_delete' => $order->status,
-            'items_deleted'   => $itemCount,
-            'inventory_restored' => $restoredItems,
-            'deleted_by'      => auth()->user()->name,
-            'ip'              => request()->ip(),
-        ], "Order {$orderNumber} deleted — {$itemCount} items, inventory restored for " . count($restoredItems) . " SKUs — by " . auth()->user()->name);
+                   'order_number'    => $orderNumber,
+                   'company_code'    => $order->company_code,
+                   'platform_order'  => $order->platform_order_id,
+                   'status_at_delete' => $order->status,
+                   'items_deleted'   => $itemCount,
+                   'inventory_restored' => $restoredItems,
+                   'deleted_by'      => auth()->user()->name,
+                   'ip'              => request()->ip(),
+               ], "Order {$orderNumber} deleted — {$itemCount} items, inventory restored for " . count($restoredItems) . " SKUs — by " . auth()->user()->name);
 
-        return back()->with('success', "Order {$orderNumber} deleted. Inventory restored for " . count($restoredItems) . " item(s).");
+        return back()->with('success', "Order {$orderNumber} deleted. Inventory restored.");
     }
-
     public function downloadToBeShipped(Request $request)
     {
         //Two types of orders(mpl and ebl) in a CSV file for download.
@@ -1667,7 +1625,7 @@ class SalesController extends Controller
             \Carbon\Carbon::parse($request->date_from)->toISOString(),
             \Carbon\Carbon::parse($request->date_to)->toISOString()
         );
- print_r( $result );exit;
+
         $msg = "{$result['created']} order(s) imported, {$result['skipped']} skipped.";
         if (!empty($result['errors'])) {
             $msg .= ' ' . count($result['errors']) . ' error(s).';

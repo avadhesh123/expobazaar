@@ -25,6 +25,7 @@ class Grn extends Model
         'adjustment_history',
         'uploaded_by',
         'verified_by',
+        'live_sheet_id',
     ];
 
     protected $casts = ['receipt_date' => 'date','adjustment_history' => 'array'];
@@ -58,6 +59,10 @@ class Grn extends Model
             : 0;
 
         // return $this->receipt_date ? abs(now()->diffInDays($this->receipt_date)) : 0;
+    }
+    public function liveSheet()
+    {
+        return $this->belongsTo(\App\Models\LiveSheet::class);
     }
 
     public static function generateNumber(string $shipmentCode): string

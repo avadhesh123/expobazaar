@@ -75,6 +75,17 @@
                     </div>
                     <input type="file" name="offer_file" id="fileInput" required accept=".xlsx,.xls,.csv" style="display:none;" onchange="showFileName()">
                     @error('offer_file')<span style="font-size:.72rem;color:#dc2626;">{{ $message }}</span>@enderror
+                    @if(session('error_key'))
+                        @php $uploadErrors = \Cache::pull(session('error_key')); @endphp
+                        @if($uploadErrors)
+                        <div style="margin-top:.5rem;padding:.6rem;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;max-height:200px;overflow-y:auto;">
+                            <strong style="font-size:.78rem;color:#dc2626;">{{ count($uploadErrors) }} error(s):</strong>
+                            @foreach($uploadErrors as $err)
+                            <div style="font-size:.72rem;padding:.15rem 0;border-bottom:1px solid #fecaca;color:#991b1b;">{{ \Str::limit($err, 200) }}</div>
+                            @endforeach
+                        </div>
+                        @endif
+                    @endif
                 </div>
 
                 <hr style="border:none;border-top:1px solid #e8ecf1;margin:1.5rem 0;">

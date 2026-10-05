@@ -68,7 +68,7 @@ class Order extends Model
         'delivered_date' => 'date',
         'ship_date' => 'date',
         'delivery_date' => 'date',
-        'cancelled_at'=> 'datetime'
+        'cancelled_at' => 'datetime'
     ];
 
     public function salesChannel()
@@ -125,6 +125,11 @@ class Order extends Model
     {
         return $this->hasMany(OrderTracking::class)->latest();
     }
+    public function itemAllocations()
+    {
+        return $this->hasMany(\App\Models\OrderItemAllocation::class);
+    }
+
     public static function generateOrderNumberOLD(string $companyCode): string
     {
         $prefix = 'ORD-' . $companyCode . '-';
@@ -132,16 +137,16 @@ class Order extends Model
         $next = $last ? intval(substr($last->order_number, strlen($prefix))) + 1 : 1;
         return $prefix . str_pad($next, 6, '0', STR_PAD_LEFT);
     }
-	public static function generateOrderNumber(string $companyCode): string
-	{
-		$prefix = 'ORD-' . $companyCode . '-';
-		$last = self::withoutGlobalScopes()
-			->where('order_number', 'like', $prefix . '%')
-			->orderByDesc('order_number')
-			->first();
-		$next = $last ? intval(substr($last->order_number, strlen($prefix))) + 1 : 1;
-		return $prefix . str_pad($next, 6, '0', STR_PAD_LEFT);
-	}
-	
-	
+    public static function generateOrderNumber(string $companyCode): string
+    {
+        $prefix = 'ORD-' . $companyCode . '-';
+        $last = self::withoutGlobalScopes()
+            ->where('order_number', 'like', $prefix . '%')
+            ->orderByDesc('order_number')
+            ->first();
+        $next = $last ? intval(substr($last->order_number, strlen($prefix))) + 1 : 1;
+        return $prefix . str_pad($next, 6, '0', STR_PAD_LEFT);
+    }
+
+
 }

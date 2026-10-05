@@ -12,7 +12,20 @@ class OrderItem extends Model
         'material_cost', 'consignment_id','shipped_qty'
     ];
 
-    public function order() { return $this->belongsTo(Order::class); }
-    public function product() { return $this->belongsTo(Product::class); }
-    public function vendor() { return $this->belongsTo(Vendor::class); }
+    public function order()
+    {
+        return $this->belongsTo(Order::class);
+    }
+    public function product()
+    {
+        return $this->belongsTo(Product::class);
+    }
+    public function vendor()
+    {
+        return $this->belongsTo(Vendor::class);
+    }
+    public function allocations()
+    {
+        return $this->hasMany(\App\Models\OrderItemAllocation::class);
+    }
 }

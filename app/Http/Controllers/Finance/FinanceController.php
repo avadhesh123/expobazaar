@@ -9,7 +9,6 @@ use Illuminate\Http\Request;
 use App\Services\VendorPayoutService;
 use App\Helpers\FileStorage;
 
-
 class FinanceController extends Controller
 {
     public function __construct(
@@ -408,7 +407,7 @@ class FinanceController extends Controller
             ->whereIn('status', ['shipped', 'delivered'])
             ->with('salesChannel')
             ->get();
-         return view('finance.payouts.show', compact(
+        return view('finance.payouts.show', compact(
             'payout',
             'orders',
             'lineItems',
@@ -422,8 +421,123 @@ class FinanceController extends Controller
         ));
     }
     // ─── CALCULATE PAYOUT ────────────────────────────────────────
-
     public function calculatePayout(Request $request)
+    {
+        $request->validate([
+            'pay_vendor_id' => 'required|exists:vendors,id',
+            'pay_month'     => 'required|integer|min:1|max:12',
+            'pay_year'      => 'required|integer|min:2020',
+        ]);
+
+        $vendorId = $request->pay_vendor_id;
+        $month = $request->pay_month;
+        $year = $request->pay_year;
+        $companyCode = session('active_company');
+
+        $allocationService = new \App\Services\OrderAllocationService();
+
+        // Check if allocations exist
+        $hasAllocations = \App\Models\OrderItemAllocation::where('vendor_id', $vendorId)
+            ->where('company_code', $companyCode)
+            ->whereMonth('order_date', $month)
+            ->whereYear('order_date', $year)
+            ->exists();
+
+        if ($hasAllocations) {
+            // NEW: Read from allocations (fast)
+            $payoutData = $allocationService->getPayoutFromAllocations($vendorId, $companyCode, $month, $year);
+
+            // Get WH charges
+            // $whCharges = \App\Services\VendorChargesService::calculateForPeriod($vendorId, $companyCode, $month, $year);
+
+            $warehouseCharges = \App\Models\VendorMonthlyCharge::withoutGlobalScopes()
+                      ->where('vendor_id', $vendorId)
+                      ->where('company_code', $companyCode)
+                      ->where('charge_month', $month)
+                      ->where('charge_year', $year)
+                      ->where('status', 'approved')
+                      ->where(function ($q) {
+                          $q->where('charge_status', 'active')
+                              ->orWhereNull('charge_status');
+                      })
+                      ->with('warehouse')
+                      ->get();
+
+            $totalWhCharges = $warehouseCharges->sum(fn ($c) => floatval($c->total_charges ?? $c->calculated_amount ?? 0));
+
+            // $warehouseAdjustments = \App\Models\PayoutWarehouseAdjustment::where('vendor_payout_id', $payout->id)
+            //    ->orderByDesc('adjustment_date')
+            //    ->with('creator')
+            //    ->get();
+
+            // $totalWarehouseAdjustment = $warehouseAdjustments->sum('amount');
+
+            // $approvedDiscount = \App\Models\VendorChargeDiscount::where('vendor_id', $vendorId)
+            //      ->where('company_code', $companyCode)
+            //      ->where('charge_month', $month)
+            //      ->where('charge_year', $year)
+            //      ->where('status', 'approved')
+            //      ->sum('discount_amount');
+
+            // Get chargebacks
+            $chargebacks = \App\Models\Chargeback::where('vendor_id', $vendorId)
+                ->where('company_code', $companyCode)
+                ->whereMonth('chargeback_date', $month)
+                ->whereYear('chargeback_date', $year)
+                ->sum('amount');
+
+            //   $totalWhCharges = max(0, floatval($whCharges) - floatval($approvedDiscount));
+            $netPayout = round(
+                $payoutData['summary']['total_payout']
+                - $totalWhCharges
+                - $chargebacks
+                - $payoutData['summary']['total_returns'],
+                2
+            );
+            //$netPayout = round($totalPayout - $totalWarehouseCharges - $totalChargebacks - $totalReturns, 2);
+
+            // Save payout
+            $payout = \App\Models\VendorPayout::updateOrCreate(
+                ['vendor_id' => $vendorId, 'company_code' => $companyCode, 'payout_month' => $month, 'payout_year' => $year],
+                [
+                    'total_sales'             => $payoutData['summary']['total_sales'],
+                    'total_commission'        => $payoutData['summary']['total_commission'],
+                    'gross_payout'            => $payoutData['summary']['total_payout'],
+                    'total_warehouse_charges' => $totalWhCharges,
+                    'total_chargebacks'       => $chargebacks,
+                    'total_returns'           => $payoutData['summary']['total_returns'],
+                    'net_payout'              => $netPayout,
+                    'status'                  => 'calculated',
+                    'calculation_snapshot'    => [
+                        'line_items'           => $payoutData['line_items'],
+                        'summary'              => $payoutData['summary'],
+                        'returns_raw'          => $payoutData['returns_raw'],
+                        'warehouse_charges'    => $totalWhCharges,
+                       // 'charge_discount'      => $approvedDiscount,
+                        'chargebacks'          => $chargebacks,
+                        'pending_allocations'  => $payoutData['summary']['pending_count'],
+                    ],
+                ]
+            );
+
+            $msg = "Payout calculated for " . date('M Y', mktime(0, 0, 0, $month, 1, $year));
+            if ($payoutData['summary']['pending_count'] > 0) {
+                $msg .= " ({$payoutData['summary']['pending_count']} orders pending WSP — excluded)";
+            }
+            if ($payoutData['summary']['pending_resolved'] > 0) {
+                $msg .= " ({$payoutData['summary']['pending_resolved']} pending orders resolved)";
+            }
+
+            return back()->with('success', $msg);
+        } else {
+            // FALLBACK: Old method for orders not yet backfilled
+            $payoutService = new \App\Services\VendorPayoutService();
+            $data = $payoutService->calculateAndSave($vendorId, $companyCode, $month, $year);
+            return back()->with('success', 'Payout calculated (legacy method).');
+        }
+    }
+
+    public function calculatePayout0510(Request $request)
     {
         $request->validate([
             'pay_vendor_id' => 'required|exists:vendors,id',
@@ -615,8 +729,8 @@ class FinanceController extends Controller
             // Check live_sheet_items JSON — same company only
             $dupItems = \App\Models\LiveSheetItem::whereJsonContains('product_details', ['sap_code' => $code])
                 ->where('product_id', '!=', $item->product_id)
-                ->whereHas('liveSheet', fn($q) => $q->withoutGlobalScopes()->where('company_code', $liveSheet->company_code))
-                ->with(['product' => fn($q) => $q->withoutGlobalScopes()])
+                ->whereHas('liveSheet', fn ($q) => $q->withoutGlobalScopes()->where('company_code', $liveSheet->company_code))
+                ->with(['product' => fn ($q) => $q->withoutGlobalScopes()])
                 ->get();
 
             foreach ($dupItems as $dup) {
@@ -668,7 +782,7 @@ class FinanceController extends Controller
 
         return back()->with('success', "{$updated} SAP code and Vendor WSP(s) updated successfully.");
     }
-     
+
     /**
      * Download pre-filled SAP template CSV for a live sheet
      */
@@ -825,8 +939,8 @@ class FinanceController extends Controller
                     // Check live_sheet_items JSON — same company
                     $dupLsItem = \App\Models\LiveSheetItem::whereJsonContains('product_details', ['sap_code' => $newSap])
                         ->where('product_id', '!=', $item->product_id)
-                        ->whereHas('liveSheet', fn($q) => $q->withoutGlobalScopes()->where('company_code', $liveSheet->company_code))
-                        ->with(['product' => fn($q) => $q->withoutGlobalScopes()])
+                        ->whereHas('liveSheet', fn ($q) => $q->withoutGlobalScopes()->where('company_code', $liveSheet->company_code))
+                        ->with(['product' => fn ($q) => $q->withoutGlobalScopes()])
                         ->first();
                     if ($dupLsItem) {
                         $sku = $dupLsItem->product->sku ?? 'unknown';
@@ -1391,9 +1505,9 @@ class FinanceController extends Controller
             $lineItems = collect($data['line_items'])->map(fn ($i) => (object) $i);
             $payoutSummary = $data['summary'];
             $warehouseCharges = $data['warehouse_charges'];
-            $chargebacks = $data['chargebacks'];            
+            $chargebacks = $data['chargebacks'];
             $returnOrders = $data['return_orders'];
-            $returnsRaw = $data['returns_raw']; 
+            $returnsRaw = $data['returns_raw'];
             $calculatedAt = null;
         }
 
