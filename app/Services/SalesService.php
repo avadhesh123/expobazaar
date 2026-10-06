@@ -53,37 +53,7 @@ class SalesService
         return $prefix . str_pad($lastNum + 1, 4, '0', STR_PAD_LEFT);
     }
 
-    /**
-     * Generate order number: ORD-CompanyCode-Sequence
-     */
-    public function generateOrderNumber(string $companyCode): string
-    {
-        $prefix = 'ORD-' . $companyCode . '-';
-
-        // Always get fresh MAX from DB (handles rollbacks)
-        $lastNum = (int) Order::withoutGlobalScopes()
-            ->where('order_number', 'like', $prefix . '%')
-            ->selectRaw("MAX(CAST(REPLACE(order_number, '{$prefix}', '') AS UNSIGNED)) as max_num")
-            ->value('max_num');
-
-        // Also check static counter (handles batch inserts within same request)
-        if (isset(self::$orderCounter[$companyCode]) && self::$orderCounter[$companyCode] > $lastNum) {
-            $lastNum = self::$orderCounter[$companyCode];
-        }
-
-        $next = $lastNum + 1;
-
-        // Safety: keep incrementing if somehow exists
-        $orderNumber = $prefix . str_pad($next, 6, '0', STR_PAD_LEFT);
-        while (Order::withoutGlobalScopes()->where('order_number', $orderNumber)->exists()) {
-            $next++;
-            $orderNumber = $prefix . str_pad($next, 6, '0', STR_PAD_LEFT);
-        }
-
-        self::$orderCounter[$companyCode] = $next;
-
-        return $orderNumber;
-    }
+    
 
     /**
      * Get currency from company code
@@ -121,7 +91,7 @@ class SalesService
             $shipMethod = strtolower($orderData['shipping_method'] ?? '');
             // Create order
             $order = Order::create([
-                'order_number'      => $this->generateOrderNumber($companyCode),
+                'order_number'      => Order::generateOrderNumber($companyCode),
                 'platform_order_id' => $orderData['platform_order_id'] ?? $orderData['po_number'] ?? null,
                 'invoice_number'    => $this->generateInvoiceNumber($companyCode),
                 'sales_channel_id'  => $channel->id ?? $orderData['sales_channel_id'] ?? null,
@@ -187,14 +157,14 @@ class SalesService
             // Allocate from GRN (FIFO) + store in order_item_allocations
             try {
 
-\Log::error("[ALLOCATION] Starting for {$order->order_number}");
+                \Log::error("[ALLOCATION] Starting for {$order->order_number}");
 
                 \Log::channel('daily')->info("[ALLOCATION] Starting for {$order->order_number}");
                 $allocationService = new OrderAllocationService();
                 $result = $allocationService->allocateOrder($order);
                 \Log::channel('daily')->info("[ALLOCATION] Result for {$order->order_number}: " . json_encode($result));
- 
-\Log::error("[ALLOCATION] Starting for {$order->order_number}". json_encode($result));
+
+                \Log::error("[ALLOCATION] Starting for {$order->order_number}". json_encode($result));
 
             } catch (\Exception $e) {
                 \Log::channel('daily')->warning("[ALLOCATION] Order {$order->order_number}: " . $e->getMessage());
@@ -385,8 +355,7 @@ class SalesService
                 continue;
             }
 
-
-            $product = \App\Models\Product::withoutGlobalScopes()->where('sku', $sku)->first();
+            $product = \App\Models\Product::withoutGlobalScopes()->where('sku', $sku)->where('company_code', $companyCode)->first();
             if (!$product) {
                 $errors[] = "Row {$rowNum}: SKU '{$sku}' not found.";
                 $skippedPOs[] = $poNumber;

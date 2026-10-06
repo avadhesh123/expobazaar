@@ -2,8 +2,8 @@
 @section('title', 'GRN: ' . $grn->grn_number)
 @section('page-title', 'GRN Details')
 @php
-    $canAdjust = auth()->user()->isAdmin() || \App\Services\PermissionService::can(auth()->user(), 'logistics.grn.adjust');
-    $adjustHistory = $grn->adjustment_history ?? [];
+$canAdjust = auth()->user()->isAdmin() || \App\Services\PermissionService::can(auth()->user(), 'logistics.grn.adjust');
+$adjustHistory = $grn->adjustment_history ?? [];
 @endphp
 @section('content')
 <div style="display:flex;gap:.5rem;margin-bottom:1.25rem;">
@@ -89,6 +89,7 @@
                     <th>Missing</th>
                     <th>Excess</th>
                     <th>Match</th>
+                    <th>Sold</th>
                     <th>Remarks</th>
                 </tr>
             </thead>
@@ -109,6 +110,8 @@
 
                         @if($match)<i class="fas fa-check-circle" style="color:#16a34a;"></i>@else<i class="fas fa-exclamation-circle" style="color:#dc2626;"></i>@endif
                     </td>
+                    <td style="text-align:center;font-family:monospace;">{{ $item->sold_qty }}</td>
+
                     <td style="font-size:.78rem;color:#64748b;">{{ $item->remarks ?? '—' }}</td>
                 </tr>
                 @endforeach
@@ -225,7 +228,7 @@
             <tbody>
                 @foreach($grn->items as $idx => $item)
                 @php
-                    $goodQty = intval($item->received_quantity) - intval($item->damaged_quantity ?? 0);
+                $goodQty = intval($item->received_quantity) - intval($item->damaged_quantity ?? 0);
                 @endphp
                 <tr>
                     <td style="text-align:center;color:#94a3b8;">{{ $idx + 1 }}</td>
@@ -305,30 +308,30 @@
 @endif
 
 <script>
-function toggleGrnEdit(show) {
-    document.getElementById('grnAdjustForm').style.display = show ? 'block' : 'none';
-    document.getElementById('grnReadOnly').style.display = show ? 'none' : 'block';
-    document.getElementById('editGrnBtn').style.display = show ? 'none' : 'inline-flex';
-}
+    function toggleGrnEdit(show) {
+        document.getElementById('grnAdjustForm').style.display = show ? 'block' : 'none';
+        document.getElementById('grnReadOnly').style.display = show ? 'none' : 'block';
+        document.getElementById('editGrnBtn').style.display = show ? 'none' : 'inline-flex';
+    }
 
-function calcGoodQty(input) {
-    var row = input.closest('tr');
-    var received = parseInt(row.querySelector('[name$="[received_quantity]"]').value) || 0;
-    var damaged = parseInt(row.querySelector('[name$="[damaged_quantity]"]').value) || 0;
-    row.querySelector('.good-qty').textContent = Math.max(0, received - damaged);
-}
+    function calcGoodQty(input) {
+        var row = input.closest('tr');
+        var received = parseInt(row.querySelector('[name$="[received_quantity]"]').value) || 0;
+        var damaged = parseInt(row.querySelector('[name$="[damaged_quantity]"]').value) || 0;
+        row.querySelector('.good-qty').textContent = Math.max(0, received - damaged);
+    }
 
-function highlightChange(input) {
-    var old = parseInt(input.getAttribute('data-old')) || 0;
-    var now = parseInt(input.value) || 0;
-    input.style.background = (old !== now) ? '#fefce8' : '';
-    input.style.fontWeight = (old !== now) ? '700' : '';
-}
+    function highlightChange(input) {
+        var old = parseInt(input.getAttribute('data-old')) || 0;
+        var now = parseInt(input.value) || 0;
+        input.style.background = (old !== now) ? '#fefce8' : '';
+        input.style.fontWeight = (old !== now) ? '700' : '';
+    }
 
-// Close history modal on backdrop
-document.getElementById('adjustHistoryModal')?.addEventListener('click', function(e) {
-    if (e.target === this) this.style.display = 'none';
-});
+    // Close history modal on backdrop
+    document.getElementById('adjustHistoryModal')?.addEventListener('click', function(e) {
+        if (e.target === this) this.style.display = 'none';
+    });
 </script>
 @endif
 

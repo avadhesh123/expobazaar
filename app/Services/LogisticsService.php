@@ -223,6 +223,7 @@ class LogisticsService
                 'remarks' => $data['remarks'] ?? null,
                 'uploaded_by' => auth()->id(),
                 'created_at'    => $custom_date,
+                'live_sheet_id' => $this->getLiveSheetFromItems($items, $shipment),
             ]);
 
             foreach ($items as $item) {
@@ -497,34 +498,55 @@ class LogisticsService
 
     /**
  * Add to LogisticsController or a Service class
- * 
+ *
  * Updates consignment total_value = SUM(final_qty × final_fob) from live sheet items
  */
-public function updateConsignmentValue(string $consignmentNumber): float
-{
-    $consignment = \App\Models\Consignment::where('consignment_number', $consignmentNumber)->firstOrFail();
+    public function updateConsignmentValue(string $consignmentNumber): float
+    {
+        $consignment = \App\Models\Consignment::where('consignment_number', $consignmentNumber)->firstOrFail();
 
-    $liveSheet = $consignment->liveSheet;
-    if (!$liveSheet) {
-        throw new \Exception("No live sheet linked to consignment {$consignmentNumber}");
+        $liveSheet = $consignment->liveSheet;
+        if (!$liveSheet) {
+            throw new \Exception("No live sheet linked to consignment {$consignmentNumber}");
+        }
+
+        $totalValue = $liveSheet->items->sum(function ($item) {
+            $d = $item->product_details ?? [];
+            $finalQty = floatval($d['final_qty'] ?? $item->quantity ?? 0);
+            $finalFob = floatval($d['final_fob'] ?? $d['vendor_fob'] ?? $item->unit_price ?? 0);
+            return round($finalQty * $finalFob, 2);
+        });
+
+        $totalValue = round($totalValue, 2);
+
+        $consignment->update(['total_value' => $totalValue]);
+
+        \App\Models\ActivityLog::log('updated', 'consignment', $consignment, null, [
+            'total_value' => $totalValue,
+            'items_count' => $liveSheet->items->count(),
+        ], "Consignment {$consignmentNumber} total value updated to {$totalValue}");
+
+        return $totalValue;
     }
 
-    $totalValue = $liveSheet->items->sum(function ($item) {
-        $d = $item->product_details ?? [];
-        $finalQty = floatval($d['final_qty'] ?? $item->quantity ?? 0);
-        $finalFob = floatval($d['final_fob'] ?? $d['vendor_fob'] ?? $item->unit_price ?? 0);
-        return round($finalQty * $finalFob, 2);
-    });
+    private function getLiveSheetFromItems(array $items, Shipment $shipment): ?int
+    {
+        // Priority 1: From item's consignment_id
+        $consignmentId = collect($items)->pluck('consignment_id')->filter()->first();
+        if ($consignmentId) {
+            $liveSheetId = \App\Models\Consignment::where('id', $consignmentId)->value('live_sheet_id');
+            if ($liveSheetId) {
+                return $liveSheetId;
+            }
+        }
 
-    $totalValue = round($totalValue, 2);
+        // Priority 2: From shipment's consignments
+        $liveSheetId = \DB::table('shipment_consignments')
+            ->join('consignments', 'shipment_consignments.consignment_id', '=', 'consignments.id')
+            ->where('shipment_consignments.shipment_id', $shipment->id)
+            ->whereNotNull('consignments.live_sheet_id')
+            ->value('consignments.live_sheet_id');
 
-    $consignment->update(['total_value' => $totalValue]);
-
-    \App\Models\ActivityLog::log('updated', 'consignment', $consignment, null, [
-        'total_value' => $totalValue,
-        'items_count' => $liveSheet->items->count(),
-    ], "Consignment {$consignmentNumber} total value updated to {$totalValue}");
-
-    return $totalValue;
-}
+        return $liveSheetId ?: null;
+    }
 }

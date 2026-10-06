@@ -59,40 +59,59 @@
 
 {{-- Line Items --}}
 <div class="card">
-    <div class="card-header"><h3><i class="fas fa-boxes" style="margin-right:.5rem;color:#1e3a5f;"></i> Your Items in this GRN</h3><span style="font-size:.78rem;color:#64748b;">{{ $vendorItems->count() }} items</span></div>
+    <div class="card-header">
+        <h3><i class="fas fa-boxes" style="margin-right:.5rem;color:#1e3a5f;"></i> Your Items in this GRN</h3><span style="font-size:.78rem;color:#64748b;">{{ $vendorItems->count() }} items</span>
+    </div>
     <div class="card-body" style="padding:0;overflow-x:auto;">
         <table class="data-table">
-            <thead><tr><th>Product</th><th>SKU</th><th>Consignment</th><th style="text-align:center;">Expected</th><th style="text-align:center;">Received</th><th style="text-align:center;">Damaged</th><th style="text-align:center;">Missing</th><th style="text-align:center;">Excess</th><th>Remarks</th></tr></thead>
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>SKU</th>
+                    <th>Consignment</th>
+                    <th style="text-align:center;">Expected</th>
+                    <th style="text-align:center;">Received</th>
+                    <th style="text-align:center;">Damaged</th>
+                    <th style="text-align:center;">Missing</th>
+                    <th style="text-align:center;">Excess</th>
+                    <th style="text-align:center;">Sold Qty</th>
+                    <th>Remarks</th>
+                </tr>
+            </thead>
             <tbody>
                 @forelse($vendorItems as $item)
                 @php
-                    $expected = intval($item->expected_quantity);
-                    $received = intval($item->received_quantity);
-                    $damaged  = intval($item->damaged_quantity);
-                    $missing  = intval($item->missing_quantity);
-                    $excess   = intval($item->excess_quantity ?? 0);
-                    $isShort  = $received < $expected;
-                    $isOver   = ($received + $damaged) > $expected;
-                @endphp
-                <tr style="{{ $isShort ? 'background:#fef2f2;' : ($isOver ? 'background:#eff6ff;' : '') }}">
-                    <td>
-                        <div style="font-weight:600;font-size:.82rem;">{{ $item->product->name ?? '—' }}</div>
-                        @if($item->product && $item->product->category)
-                        <div style="font-size:.6rem;color:#94a3b8;">{{ $item->product->category->name ?? '' }}</div>
-                        @endif
-                    </td>
-                    <td style="font-family:monospace;font-size:.8rem;">{{ $item->product->sku ?? '—' }}</td>
-                    <td style="font-family:monospace;font-size:.75rem;">{{ $item->consignment->consignment_number ?? '—' }}</td>
-                    <td style="text-align:center;font-family:monospace;font-weight:600;">{{ $expected }}</td>
-                    <td style="text-align:center;font-family:monospace;font-weight:700;color:#16a34a;">{{ $received }}</td>
-                    <td style="text-align:center;font-family:monospace;color:{{ $damaged > 0 ? '#dc2626' : '#64748b' }};font-weight:{{ $damaged > 0 ? '700' : '400' }};">{{ $damaged }}</td>
-                    <td style="text-align:center;font-family:monospace;color:{{ $missing > 0 ? '#e8a838' : '#64748b' }};font-weight:{{ $missing > 0 ? '700' : '400' }};">{{ $missing }}</td>
-                    <td style="text-align:center;font-family:monospace;color:{{ $excess > 0 ? '#1e40af' : '#64748b' }};font-weight:{{ $excess > 0 ? '700' : '400' }};">{{ $excess }}</td>
-                    <td style="font-size:.72rem;color:#64748b;">{{ $item->remarks ?? '—' }}</td>
-                </tr>
-                @empty
-                <tr><td colspan="9" style="text-align:center;padding:3rem;color:#94a3b8;">No items found for your products in this GRN.</td></tr>
-                @endforelse
+                $expected = intval($item->expected_quantity);
+                $received = intval($item->received_quantity);
+                $damaged = intval($item->damaged_quantity);
+                $missing = intval($item->missing_quantity);
+                $excess = intval($item->excess_quantity ?? 0);
+                $isShort = $received < $expected;
+                    $isOver=($received + $damaged)> $expected;
+                    $sold = intval($item->sold_qty)
+                    @endphp
+                    <tr style="{{ $isShort ? 'background:#fef2f2;' : ($isOver ? 'background:#eff6ff;' : '') }}">
+                        <td>
+                            <div style="font-weight:600;font-size:.82rem;">{{ $item->product->name ?? '—' }}</div>
+                            @if($item->product && $item->product->category)
+                            <div style="font-size:.6rem;color:#94a3b8;">{{ $item->product->category->name ?? '' }}</div>
+                            @endif
+                        </td>
+                        <td style="font-family:monospace;font-size:.8rem;">{{ $item->product->sku ?? '—' }}</td>
+                        <td style="font-family:monospace;font-size:.75rem;">{{ $item->consignment->consignment_number ?? '—' }}</td>
+                        <td style="text-align:center;font-family:monospace;font-weight:600;">{{ $expected }}</td>
+                        <td style="text-align:center;font-family:monospace;font-weight:700;color:#16a34a;">{{ $received }}</td>
+                        <td style="text-align:center;font-family:monospace;color:{{ $damaged > 0 ? '#dc2626' : '#64748b' }};font-weight:{{ $damaged > 0 ? '700' : '400' }};">{{ $damaged }}</td>
+                        <td style="text-align:center;font-family:monospace;color:{{ $missing > 0 ? '#e8a838' : '#64748b' }};font-weight:{{ $missing > 0 ? '700' : '400' }};">{{ $missing }}</td>
+                        <td style="text-align:center;font-family:monospace;color:{{ $excess > 0 ? '#1e40af' : '#64748b' }};font-weight:{{ $excess > 0 ? '700' : '400' }};">{{ $excess }}</td>
+                        <td style="text-align:center;font-family:monospace;">{{ $sold }}</td>
+                        <td style="font-size:.72rem;color:#64748b;">{{ $item->remarks ?? '—' }}</td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="9" style="text-align:center;padding:3rem;color:#94a3b8;">No items found for your products in this GRN.</td>
+                    </tr>
+                    @endforelse
             </tbody>
         </table>
     </div>

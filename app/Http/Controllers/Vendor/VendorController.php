@@ -306,6 +306,9 @@ class VendorController extends Controller
             ];
         }
 
+        $allocationService = new \App\Services\OrderAllocationService();
+        $runningTotal = $allocationService->getVendorRunningTotal($vendor->id, $activeCompany);
+
 
         return view('vendor.dashboard', compact(
             'data',
@@ -318,6 +321,7 @@ class VendorController extends Controller
             'topSkuPct',
             'dateFrom',
             'dateTo',
+            'runningTotal'
         ));
     }
 

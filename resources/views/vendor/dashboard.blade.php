@@ -68,6 +68,41 @@
     </div>
 </div>
  
+@if($runningTotal['total_orders'] > 0)
+<div class="card" style="margin-bottom:1rem;">
+    <div class="card-header" style="background:#f0fdf4;">
+        <h3><i class="fas fa-chart-line" style="color:#16a34a;margin-right:.4rem;"></i>
+            {{ date('F Y', mktime(0,0,0,$runningTotal['month'],1,$runningTotal['year'])) }} — Running Total
+        </h3>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.5rem;padding:.75rem 1rem;">
+        <div class="kpi-card" style="border-left:3px solid #1e40af;">
+            <div class="kpi-label">Orders</div>
+            <div class="kpi-value">{{ $runningTotal['total_orders'] }}</div>
+        </div>
+        <div class="kpi-card" style="border-left:3px solid #16a34a;">
+            <div class="kpi-label">Sales</div>
+            <div class="kpi-value">{{ $cs }}{{ number_format($runningTotal['total_sales'], 2) }}</div>
+        </div>
+        <div class="kpi-card" style="border-left:3px solid #e8a838;">
+            <div class="kpi-label">Commission</div>
+            <div class="kpi-value">{{ $cs }}{{ number_format($runningTotal['total_commission'], 2) }}</div>
+        </div>
+        <div class="kpi-card" style="border-left:3px solid #0d9488;">
+            <div class="kpi-label">Est. Payout</div>
+            <div class="kpi-value">{{ $cs }}{{ number_format($runningTotal['est_payout'], 2) }}</div>
+        </div>
+    </div>
+    @if($runningTotal['pending_count'] > 0)
+    <div style="padding:.4rem 1rem;background:#fefce8;font-size:.72rem;color:#854d0e;border-top:1px solid #fde68a;">
+        <i class="fas fa-exclamation-triangle"></i> {{ $runningTotal['pending_count'] }} order(s) pending WSP — not included yet.
+    </div>
+    @endif
+    <div style="padding:.3rem 1rem;font-size:.6rem;color:#94a3b8;">
+        {{ $runningTotal['note'] }}
+    </div>
+</div>
+@endif
 
 {{-- KPIs --}}
 <div class="grid-kpi">

@@ -540,9 +540,15 @@ class SourcingController extends Controller
             default => 'IN',
         };
 
-        $totalValue = $selectedItems->sum(fn ($i) => floatval($i->total_price));
-        \Log::info("Consignment total_value before save: {$totalValue}");
-
+        // $totalValue = $selectedItems->sum(fn ($i) => floatval($i->total_price));
+        
+        $totalValue = $selectedItems->sum(function ($item) {
+            $d = $item->product_details ?? [];
+            $finalQty = floatval($d['final_qty'] ?? $item->quantity ?? 0);
+            $finalFob = floatval($d['final_fob'] ?? $d['vendor_fob'] ?? $item->unit_price ?? 0);
+            return round($finalQty * $finalFob, 2);
+        });
+ 
         $consignment = Consignment::create([
             'consignment_number' => Consignment::generateNumber($liveSheet->company_code, $country),
             'vendor_id'          => $liveSheet->vendor_id,
@@ -553,13 +559,12 @@ class SourcingController extends Controller
             'status'             => 'created',
             'total_items'        => $selectedItems->sum('quantity'),
             'total_cbm'          => $selectedItems->sum('total_cbm'),
-            'total_value'        => $totalValue, //$selectedItems->sum('total_price'),
+            'total_value'        => $totalValue,  
             'created_by'         => auth()->id(),
             'created_at' => $request->custom_date ? \Carbon\Carbon::parse($request->custom_date) : now(),
 
         ]);
 
-        \Log::info("Consignment total_value after save: {$consignment->total_value}");
 
         $liveSheet->update(['consignment_id' => $consignment->id]);
 

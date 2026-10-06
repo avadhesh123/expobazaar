@@ -21,21 +21,68 @@ class OrderReturn extends Model
         'approved_at'   => 'datetime',
     ];
 
-    public function order() { return $this->belongsTo(Order::class); }
-    public function vendor() { return $this->belongsTo(Vendor::class); }
-    public function warehouse() { return $this->belongsTo(Warehouse::class); }
-    public function items() { return $this->hasMany(OrderReturnItem::class); }
-    public function creator() { return $this->belongsTo(User::class, 'created_by'); }
-    public function approver() { return $this->belongsTo(User::class, 'approved_by'); }
-    public function inspector() { return $this->belongsTo(User::class, 'inspected_by'); }
+    public function order()
+    {
+        return $this->belongsTo(Order::class);
+    }
+    public function vendor()
+    {
+        return $this->belongsTo(Vendor::class);
+    }
+    public function warehouse()
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+    public function items()
+    {
+        return $this->hasMany(OrderReturnItem::class);
+    }
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+    public function approver()
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+    public function inspector()
+    {
+        return $this->belongsTo(User::class, 'inspected_by');
+    }
 
+     
     public static function generateNumber(string $companyCode): string
     {
-        $prefix = "RET-{$companyCode}-";
-        $last = static::where('return_number', 'LIKE', "{$prefix}%")
-            ->orderByRaw("CAST(SUBSTRING(return_number, " . (strlen($prefix) + 1) . ") AS UNSIGNED) DESC")
-            ->value('return_number');
-        $next = $last ? intval(substr($last, strlen($prefix))) + 1 : 1;
+        $prefix = 'RET-' . $companyCode . '-';
+
+        $counter = \DB::table('number_counters')
+            ->where('entity', 'order_return')
+            ->where('company_code', $companyCode)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$counter) {
+            $maxNum = (int) static::withoutGlobalScopes()
+                ->where('return_number', 'like', $prefix . '%')
+                ->selectRaw("MAX(CAST(REPLACE(return_number, '{$prefix}', '') AS UNSIGNED)) as max_num")
+                ->value('max_num');
+
+            \DB::table('number_counters')->insert([
+                'entity' => 'order_return',
+                'company_code' => $companyCode,
+                'last_number' => $maxNum + 1,
+            ]);
+
+            return $prefix . str_pad($maxNum + 1, 5, '0', STR_PAD_LEFT);
+        }
+
+        $next = $counter->last_number + 1;
+
+        \DB::table('number_counters')
+            ->where('entity', 'order_return')
+            ->where('company_code', $companyCode)
+            ->update(['last_number' => $next]);
+
         return $prefix . str_pad($next, 5, '0', STR_PAD_LEFT);
     }
 }

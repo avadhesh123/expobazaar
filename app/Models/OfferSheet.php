@@ -44,27 +44,35 @@ class OfferSheet extends Model
     {
         $prefix = 'OS-' . $companyCode . '-';
 
-        $lastNum = (int) static::withoutGlobalScopes()
-            ->where('offer_sheet_number', 'like', $prefix . '%')
-            ->selectRaw("MAX(CAST(REPLACE(offer_sheet_number, '{$prefix}', '') AS UNSIGNED)) as max_num")
-            ->value('max_num');
+        $counter = \DB::table('number_counters')
+            ->where('entity', 'offer_sheet')
+            ->where('company_code', $companyCode)
+            ->lockForUpdate()
+            ->first();
 
-        $next = $lastNum + 1;
-        $number = $prefix . str_pad($next, 5, '0', STR_PAD_LEFT);
+        if (!$counter) {
+            $maxNum = (int) static::withoutGlobalScopes()
+                ->where('offer_sheet_number', 'like', $prefix . '%')
+                ->selectRaw("MAX(CAST(REPLACE(offer_sheet_number, '{$prefix}', '') AS UNSIGNED)) as max_num")
+                ->value('max_num');
 
-        // Safety check
-        while (static::withoutGlobalScopes()->where('offer_sheet_number', $number)->exists()) {
-            $next++;
-            $number = $prefix . str_pad($next, 5, '0', STR_PAD_LEFT);
+            \DB::table('number_counters')->insert([
+                'entity' => 'offer_sheet',
+                'company_code' => $companyCode,
+                'last_number' => $maxNum + 1,
+            ]);
+
+            return $prefix . str_pad($maxNum + 1, 5, '0', STR_PAD_LEFT);
         }
 
-        return $number;
-    }
-    public static function generateNumberBAK(string $companyCode): string
-    {
-        $prefix = 'OS-' . $companyCode . '-';
-        $last = self::where('offer_sheet_number', 'like', $prefix . '%')->orderBy('id', 'desc')->first();
-        $next = $last ? intval(substr($last->offer_sheet_number, strlen($prefix))) + 1 : 1;
+        $next = $counter->last_number + 1;
+
+        \DB::table('number_counters')
+            ->where('entity', 'offer_sheet')
+            ->where('company_code', $companyCode)
+            ->update(['last_number' => $next]);
+
         return $prefix . str_pad($next, 5, '0', STR_PAD_LEFT);
     }
+
 }

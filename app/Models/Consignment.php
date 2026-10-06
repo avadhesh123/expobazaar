@@ -4,11 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Consignment extends Model
 {
-    use HasFactory, \App\Traits\FiltersByCompany;//,SoftDeletes;
+    use HasFactory;
+    use \App\Traits\FiltersByCompany;
 
     protected $fillable = [
         'consignment_number',
@@ -48,6 +48,9 @@ class Consignment extends Model
         'other_doc_name',
         'other_doc_upload_date',
         'other_doc_upload_by',
+        'cancelled_at',
+        'cancelled_by',
+        'cancel_reason',
     ];
 
     protected $casts = [
@@ -133,7 +136,9 @@ class Consignment extends Model
     public function getGrnAttribute()
     {
         $shipmentIds = $this->shipments()->pluck('shipments.id');
-        if ($shipmentIds->isEmpty()) return null;
+        if ($shipmentIds->isEmpty()) {
+            return null;
+        }
         return \App\Models\Grn::whereIn('shipment_id', $shipmentIds)->first();
     }
 
@@ -150,8 +155,35 @@ class Consignment extends Model
     {
         $countryCode = strtoupper(substr($country, 0, 2));
         $prefix = 'CON-' . $companyCode . '-' . $countryCode . '-';
-        $last = self::where('consignment_number', 'like', $prefix . '%')->orderBy('id', 'desc')->first();
-        $next = $last ? intval(substr($last->consignment_number, strlen($prefix))) + 1 : 1;
+
+        $counter = \DB::table('number_counters')
+            ->where('entity', 'consignment')
+            ->where('company_code', $companyCode)
+            ->lockForUpdate()
+            ->first();
+
+        if (!$counter) {
+            $maxNum = (int) static::withoutGlobalScopes()
+                ->where('consignment_number', 'like', $prefix . '%')
+                ->selectRaw("MAX(CAST(REPLACE(consignment_number, '{$prefix}', '') AS UNSIGNED)) as max_num")
+                ->value('max_num');
+
+            \DB::table('number_counters')->insert([
+                'entity' => 'consignment',
+                'company_code' => $companyCode,
+                'last_number' => $maxNum + 1,
+            ]);
+
+            return $prefix . str_pad($maxNum + 1, 5, '0', STR_PAD_LEFT);
+        }
+
+        $next = $counter->last_number + 1;
+
+        \DB::table('number_counters')
+            ->where('entity', 'consignment')
+            ->where('company_code', $companyCode)
+            ->update(['last_number' => $next]);
+
         return $prefix . str_pad($next, 5, '0', STR_PAD_LEFT);
     }
 }

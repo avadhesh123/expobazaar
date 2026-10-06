@@ -119,7 +119,13 @@
                         <th>Remarks</th>
                         <th>Live Sheet</th>
                     </tr>
-                </thead>
+                </thead>                 
+                           
+                @php
+                    $isUS = ($activeCompany === '2100');
+                    $lwhUnit = $isUS ? 'Inches' : 'CM';
+                    $weightUnit = $isUS ? 'LBS' : 'KG';
+                @endphp                
                 <tbody>
                     @forelse($consignments as $con)
                     <tr class="consignment-row" data-company-code="{{ $con->company_code }}">
@@ -136,8 +142,8 @@
                         <td>{{ number_format($con->stats['total_skus']) }}</td>
                         <td>{{ number_format($con->stats['total_qty']) }}</td>
                         <td>{{ $activeCurrencySymbol }}{{ number_format($con->stats['total_fob'], 2) }}</td>
-                        <td>{{ number_format($con->stats['total_net_wt'], 2) }} kg</td>
-                        <td>{{ number_format($con->stats['total_gross_wt'], 2) }} kg</td>
+                        <td>{{ number_format($con->stats['total_net_wt'], 2) }} {{$weightUnit}}</td>
+                        <td>{{ number_format($con->stats['total_gross_wt'], 2) }} {{$weightUnit}}</td>
                         <td>{{ number_format($con->stats['total_master_cartons']) }}</td>
  
 

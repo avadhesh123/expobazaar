@@ -4,11 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Order extends Model
 {
-    use HasFactory;//, SoftDeletes;
+    use HasFactory;
 
     protected $fillable = [
         'order_number',
@@ -130,21 +129,39 @@ class Order extends Model
         return $this->hasMany(\App\Models\OrderItemAllocation::class);
     }
 
-    public static function generateOrderNumberOLD(string $companyCode): string
-    {
-        $prefix = 'ORD-' . $companyCode . '-';
-        $last = self::where('order_number', 'like', $prefix . '%')->orderBy('id', 'desc')->first();
-        $next = $last ? intval(substr($last->order_number, strlen($prefix))) + 1 : 1;
-        return $prefix . str_pad($next, 6, '0', STR_PAD_LEFT);
-    }
     public static function generateOrderNumber(string $companyCode): string
     {
         $prefix = 'ORD-' . $companyCode . '-';
-        $last = self::withoutGlobalScopes()
-            ->where('order_number', 'like', $prefix . '%')
-            ->orderByDesc('order_number')
+
+        // Atomic increment — never goes backwards, even after delete
+        $counter = \DB::table('number_counters')
+            ->where('entity', 'order')
+            ->where('company_code', $companyCode)
+            ->lockForUpdate()
             ->first();
-        $next = $last ? intval(substr($last->order_number, strlen($prefix))) + 1 : 1;
+
+        if (!$counter) {
+            $maxNum = (int) static::withoutGlobalScopes()
+                ->where('order_number', 'like', $prefix . '%')
+                ->selectRaw("MAX(CAST(REPLACE(order_number, '{$prefix}', '') AS UNSIGNED)) as max_num")
+                ->value('max_num');
+
+            \DB::table('number_counters')->insert([
+                'entity' => 'order',
+                'company_code' => $companyCode,
+                'last_number' => $maxNum + 1,
+            ]);
+
+            return $prefix . str_pad($maxNum + 1, 6, '0', STR_PAD_LEFT);
+        }
+
+        $next = $counter->last_number + 1;
+
+        \DB::table('number_counters')
+            ->where('entity', 'order')
+            ->where('company_code', $companyCode)
+            ->update(['last_number' => $next]);
+
         return $prefix . str_pad($next, 6, '0', STR_PAD_LEFT);
     }
 
