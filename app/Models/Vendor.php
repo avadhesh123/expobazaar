@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Vendor extends Model
 {
     use HasFactory ;
-   // use SoftDeletes;
+    // use SoftDeletes;
 
     protected $fillable = [
         'user_id',
@@ -156,7 +156,11 @@ class Vendor extends Model
     {
         return $this->contract_status === 'signed';
     }
-
+    public function categories()
+    {
+        return $this->belongsToMany(\App\Models\Category::class, 'vendor_categories')
+                    ->withTimestamps();
+    }
     public static function generateVendorCode(string $companyCode): string
     {
         $prefix = match ($companyCode) {

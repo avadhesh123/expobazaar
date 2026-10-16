@@ -285,7 +285,7 @@ shipping value = Qty Offered (Units/Sets) x vendor FOB --}}
                     @foreach($liveSheet->items as $idx => $item)
 
                     @php
-                    $d = $item->product_details ?? [];
+                    $d = $item->getProductDetailsWithDefaults();
 
                     $masterL = floatval($d['master_carton_length'] ?? $d['master_length'] ?? 0);
                     $masterW = floatval($d['master_carton_width'] ?? $d['master_width'] ?? 0);
@@ -324,9 +324,9 @@ shipping value = Qty Offered (Units/Sets) x vendor FOB --}}
                     $landedCost = $finalFob + $dutyAmt + $freightAmt;
                     $wsp = $landedCost * $wspFactor; 
 
-                    $grossWeight += $masterW *$d['no_of_master_carton'];  //Gross weight = master carton weight x no. of master cartons                  
-                    $netWeight += $d['qty_offered'] * $d['weight']; //net weight = Qty Offered (Units/Sets) x product weight
-                    $shipValue = $d['qty_offered'] * $d['vendor_fob'];  //shipping value = Qty Offered (Units/Sets) x vendor FOB
+                    $grossWeight += $d['master_carton_weight'] * $d['no_of_master_carton'];  //Gross weight = master carton weight x no. of master cartons                  
+                    $netWeight += $d['qty_offered']  * $d['weight']; //net weight = Qty Offered (Units/Sets) x product weight
+                    $shipValue = $d['qty_offered']  * $d['vendor_fob'];  //shipping value = Qty Offered (Units/Sets) x vendor FOB
 
                     @endphp
 

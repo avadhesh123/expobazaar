@@ -3,9 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\ProductDetailsDefaults;
 
 class OfferSheetItem extends Model
 {
+    
+    use ProductDetailsDefaults;
+
     protected $fillable = [
         'offer_sheet_id', 'product_id', 'product_name', 'product_sku',
         'category_id', 'vendor_price', 'currency', 'thumbnail',

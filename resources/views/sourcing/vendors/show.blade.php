@@ -9,6 +9,8 @@
     @else
         <a href="{{ route('sourcing.vendors') }}" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> Vendors</a>
     @endif
+    <a href="{{ route('sourcing.vendors.edit', $vendor) }}" class="btn btn-outline btn-sm" style="margin-bottom: 0.2rem;"><i class="fas fa-pen-to-square"></i> Edit</a>
+
 </div>
 
 {{-- Status Header --}}
@@ -18,6 +20,20 @@
             <div>
                 <div style="font-size:1.2rem;font-weight:800;color:#0d1b2a;">{{ $vendor->company_name }}</div>
                 <div style="font-size:.82rem;color:#64748b;font-family:monospace;">{{ $vendor->vendor_code }} · Company {{ $vendor->company_code }}</div>
+            </div>
+            <div>
+              <div style="font-size:1.2rem;font-weight:700;color:#0d1b2a;">Categories</div>
+                  @if($vendor->categories && $vendor->categories->count() > 0)
+                    <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+                        @foreach($vendor->categories as $cat)
+                            <span style="display:inline-flex;align-items:center;padding:.35rem .75rem;background:#ecfeff;color:#0e7490;border:1px solid #cffafe;border-radius:6px;font-size:.82rem;font-weight:600;">
+                                <i class="fas fa-tag" style="margin-right:.4rem;font-size:.7rem;"></i> {{ $cat->name }}
+                            </span>
+                        @endforeach
+                    </div>
+                @else
+                    <div style="color:#94a3b8;font-size:.82rem;">No categories assigned.</div>
+                @endif
             </div>
             <div style="display:flex;gap:.5rem;align-items:center;">
                 @php
@@ -30,7 +46,7 @@
         </div>
     </div>
 </div>
-
+ 
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;">
     {{-- Company Information --}}
     <div class="card">

@@ -28,7 +28,10 @@
             </select>
             <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter"></i></button>
             <a href="{{ route('sales.returns') }}" class="btn btn-outline btn-sm"><i class="fas fa-times"></i></a>
-            <a href="{{ route('sales.returns.create') }}" class="btn btn-success btn-sm" style="margin-left:auto;"><i class="fas fa-plus"></i> New Return</a>
+            <a href="{{ route('sales.returns.download', request()->query()) }}" class="btn btn-success btn-sm">
+                <i class="ri-download-2-line"></i> Download Returns
+            </a>
+<!-- <a href="{{ route('sales.returns.create') }}" class="btn btn-success btn-sm" style="margin-left:auto;"><i class="fas fa-plus"></i> New Return</a> -->
         </form>
     </div>
 </div>
@@ -38,7 +41,7 @@
     <div class="card-body" style="padding:0;overflow-x:auto;">
         <table class="data-table" style="font-size:.78rem;">
             <thead><tr style="background:#f0f4f8;">
-                <th>Return #</th><th>Order #</th><th>Date</th><th>Reason</th><th style="text-align:center;">Items</th><th style="text-align:right;">Amount</th><th>Status</th><th>Created By</th><th>Actions</th>
+                <th>Return #</th><th>Order #<br>Platform Order ID#</th><th>Date</th><th>Reason</th><th style="text-align:center;">Items</th><th style="text-align:right;">Amount</th><th>Status</th><th>Created By</th><th>Actions</th>
             </tr></thead>
             <tbody>
                 @forelse($returns as $ret)
@@ -47,7 +50,7 @@
                 @endphp
                 <tr>
                     <td style="font-family:monospace;font-weight:700;">{{ $ret->return_number }}</td>
-                    <td style="font-family:monospace;">{{ $ret->order->order_number ?? '—' }}</td>
+                    <td style="font-family:monospace;">{{ $ret->order->order_number ?? '—' }}<br><small class="text-muted">{{ $ret->order->platform_order_id ?? '—' }}</small></td>
                     <td>{{ $ret->return_date->format('d M Y') }}</td>
                     <td><span class="badge badge-gray">{{ ucwords(str_replace('_',' ',$ret->reason)) }}</span></td>
                     <td style="text-align:center;font-weight:600;">{{ $ret->items->count() }}</td>

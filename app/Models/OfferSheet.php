@@ -13,7 +13,7 @@ class OfferSheet extends Model
 
     protected $fillable = [
         'offer_sheet_number', 'vendor_id', 'company_code', 'status',
-        'total_products', 'selected_products', 'reviewed_by', 'reviewed_at', 'remarks',
+        'total_products', 'selected_products', 'reviewed_by', 'reviewed_at', 'remarks','uploaded_file',
     ];
 
     protected $casts = ['reviewed_at' => 'datetime'];

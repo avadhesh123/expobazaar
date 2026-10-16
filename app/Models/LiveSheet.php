@@ -28,6 +28,7 @@ class LiveSheet extends Model
         'commission_percentage',
         'cp_updated_by',
         'cp_updated_at',
+        'uploaded_file',
     ];
 
     protected $casts = [

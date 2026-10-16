@@ -39,7 +39,7 @@ class LogisticsService
                 'port_of_discharge' => $data['port_of_discharge'] ?? null,
                 'destination_warehouse_id' => $data['warehouse_id'] ?? null,
                 'created_by' => auth()->id(),
-               // 'shipment_date' => $data['custom_date'] ?? now()->toDateString(),
+                // 'shipment_date' => $data['custom_date'] ?? now()->toDateString(),
                 'created_at'    => $data['custom_date'] ? \Carbon\Carbon::parse($data['custom_date']) : now(),
             ]);
 
@@ -71,6 +71,14 @@ class LogisticsService
         return DB::transaction(function () use ($shipment, $data, $user) {
 
             if ($data['sailing_date']) {
+
+                $clean = function ($val) {
+                    if ($val === null || $val === '') {
+                        return null;
+                    }
+                    return floatval(preg_replace('/[^0-9.\-]/', '', $val));
+                };
+
                 $shipment->update([
                     'sailing_date' => $data['sailing_date'],
                     'eta_date' => $data['eta_date'] ?? null,
@@ -89,11 +97,11 @@ class LogisticsService
                     'carrier_name' => $data['carrier_name'] ?? null,
                     'tracking_number' => $data['tracking_number'] ?? null,
 
-                    'origin_charges' => $data['origin_charges'] ?? null,
-                    'ocean_freight' => $data['ocean_freight'] ?? null,
-                    'destination_charges' => $data['destination_charges'] ?? null,
-                    'drayage_cost' => $data['drayage_cost'] ?? null,
-                    'duty_amount' => $data['duty_amount'] ?? null,
+                    'origin_charges'        => $clean($data['origin_charges'] ?? null),
+                    'ocean_freight'         => $clean($data['ocean_freight'] ?? null),
+                    'destination_charges'   => $clean($data['destination_charges'] ?? null),
+                    'drayage_cost'          => $clean($data['drayage_cost'] ?? null),
+                    'duty_amount'           => $clean($data['duty_amount'] ?? null),
 
 
                 ]);
@@ -462,10 +470,10 @@ class LogisticsService
     {
         $warehouse = Warehouse::findOrFail($warehouseId);
         $inventory = Inventory::where('warehouse_id', $warehouseId)
-            ->whereHas('product', fn ($q) => $q->where('vendor_id', $vendorId))
+            ->whereHas('product', fn($q) => $q->where('vendor_id', $vendorId))
             ->get();
 
-        $totalCbm = $inventory->sum(fn ($inv) => $inv->product->cbm * $inv->quantity);
+        $totalCbm = $inventory->sum(fn($inv) => $inv->product->cbm * $inv->quantity);
 
         $charges = [];
 
@@ -497,10 +505,10 @@ class LogisticsService
     }
 
     /**
- * Add to LogisticsController or a Service class
- *
- * Updates consignment total_value = SUM(final_qty × final_fob) from live sheet items
- */
+     * Add to LogisticsController or a Service class
+     *
+     * Updates consignment total_value = SUM(final_qty × final_fob) from live sheet items
+     */
     public function updateConsignmentValue(string $consignmentNumber): float
     {
         $consignment = \App\Models\Consignment::where('consignment_number', $consignmentNumber)->firstOrFail();

@@ -571,7 +571,14 @@ class VendorController extends Controller
         $activeCompany = session('active_company');
         $vendor = auth()->user()->vendor;
         $file = $request->file('offer_file');
-        $path = $file->store('offer-sheets/' . $vendor->id, FileStorage::disk());
+
+        $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+        $originalName = preg_replace('/[^A-Za-z0-9_\-]/', '_', $originalName);
+        $originalName = preg_replace('/_+/', '_', trim($originalName, '_'));
+        $ext = $file->getClientOriginalExtension();
+        $fileName = $originalName . '_' . date('Y-m-d_His') . '.' . $ext;
+        $storedPath = $file->storeAs('offer-sheets/' . $vendor->id, $fileName, FileStorage::disk());
+
 
         $products = $this->parseOfferSheetExcel($file->getRealPath());
 
@@ -661,6 +668,7 @@ class VendorController extends Controller
                 'status'             => 'submitted',
                 'total_products'     => count($validatedItems),
                 'selected_products'  => 0,
+                 'uploaded_file'      => $storedPath,
             ]);
 
             foreach ($validatedItems as $p) {
@@ -1834,8 +1842,14 @@ class VendorController extends Controller
         // Parse from temp upload (works for both local and S3)
         $fullPath = $file->getRealPath();
         $parsed = $this->parseLiveSheetExcel($fullPath);
+
         // Store on configured disk after parsing
-        $storedPath = $file->store('live-sheet-uploads/' . $vendor->id, FileStorage::disk());
+        $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+        $originalName = preg_replace('/[^A-Za-z0-9_\-]/', '_', $originalName);
+        $originalName = preg_replace('/_+/', '_', trim($originalName, '_'));
+        $ext = $file->getClientOriginalExtension();
+        $fileName = $originalName . '_' . date('Y-m-d_His') . '.' . $ext;
+        $storedPath = $file->storeAs('live-sheet-uploads/' . $vendor->id, $fileName, FileStorage::disk());
 
         if (empty($parsed)) {
             return back()->with('error', 'No valid data found. Please use the provided template.');
@@ -1989,9 +2003,16 @@ class VendorController extends Controller
         }
 
         // Recalculate live sheet totals
-        $liveSheet->update([
+        $updateData = [
             'total_cbm' => $liveSheet->items()->sum('total_cbm'),
-        ]);
+        ];
+
+        if (!empty($storedPath)) {
+            $updateData['uploaded_file'] = $storedPath;
+        }
+
+        $liveSheet->update($updateData);
+
 
         $msg = "{$updated} item(s) updated from uploaded file.";
         if (count($errors) > 0) {

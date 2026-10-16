@@ -3,9 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\ProductDetailsDefaults;
 
 class LiveSheetItem extends Model
 {
+    
+    use ProductDetailsDefaults;
+
     protected $fillable = [
         'live_sheet_id',
         'product_id',

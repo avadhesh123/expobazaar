@@ -178,6 +178,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('dashboard', [SourcingController::class, 'dashboard'])->name('dashboard');
         Route::get('vendors', [SourcingController::class, 'vendors'])->name('vendors');
         Route::get('vendors/create', [SourcingController::class, 'createVendor'])->name('vendors.create');
+       
+        Route::get('vendors/{vendor}/edit', [SourcingController::class, 'editVendor'])->name('vendors.edit');
+        Route::put('vendors/{vendor}', [SourcingController::class, 'updateVendor'])->name('vendors.update');
+
         Route::get('vendors/{vendor}', [SourcingController::class, 'showVendor'])->name('vendors.show');
         Route::post('vendors', [SourcingController::class, 'storeVendor'])->name('vendors.store');
 
@@ -349,7 +353,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('returns', [SalesController::class, 'returns'])->name('returns');
         Route::get('returns/create', [SalesController::class, 'createReturn'])->name('returns.create');
         Route::post('returns', [SalesController::class, 'storeReturn'])->name('returns.store');
-        Route::get('returns/{orderReturn}', [SalesController::class, 'showReturn'])->name('returns.show');
+       
+        Route::get('returns/download', [SalesController::class, 'downloadReturns'])->name('returns.download');
+         Route::get('returns/{orderReturn}', [SalesController::class, 'showReturn'])->name('returns.show');
         Route::post('returns/{orderReturn}/update-status', [SalesController::class, 'updateReturnStatus'])->name('returns.update-status');
         Route::post('returns/{orderReturn}/restock', [SalesController::class, 'restockReturn'])->name('returns.restock');
         Route::delete('orders/{order}', [SalesController::class, 'deleteOrder'])->name('orders.delete');
@@ -359,6 +365,7 @@ Route::middleware(['auth'])->group(function () {
 
         Route::post('orders/upload-to-be-shipped-csv', [SalesController::class, 'uploadToBeShippedCsv'])->name('orders.upload-to-be-shipped-csv');
         Route::post('orders/upload-store-pickup-csv', [SalesController::class, 'uploadStorePickupCsv'])->name('orders.upload-store-pickup-csv');
+
 
         Route::post('amazon/pull', [SalesController::class, 'pullAmazonOrders'])->name('amazon.pull');
 

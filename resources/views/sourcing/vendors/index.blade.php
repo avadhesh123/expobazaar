@@ -138,7 +138,11 @@
                         <div style="font-size:.82rem;">{{ $v->created_at->format('d M Y') }}</div>
                         <div style="font-size:.68rem;color:#94a3b8;">{{ $v->created_at->diffForHumans() }}</div>
                     </td>
-                    <td><a href="{{ route('sourcing.vendors.show', $v) }}" class="btn btn-outline btn-sm"><i class="fas fa-eye"></i> View</a></td>
+                    <td>
+                    <a href="{{ route('sourcing.vendors.show', $v) }}" class="btn btn-outline btn-sm" style="margin-bottom: 0.2rem;"><i class="fas fa-eye"></i> View</a>
+                    <a href="{{ route('sourcing.vendors.edit', $v) }}" class="btn btn-outline btn-sm" style="margin-bottom: 0.2rem;"><i class="fas fa-pen-to-square"></i> Edit</a>
+                    </td>
+
                 </tr>
                 @empty
                 <tr><td colspan="7" style="text-align:center;padding:3rem;color:#94a3b8;"><i class="fas fa-users" style="font-size:2rem;display:block;margin-bottom:.5rem;"></i>No vendors found.</td></tr>

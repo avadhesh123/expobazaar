@@ -159,6 +159,12 @@
                             <i class="fas fa-trash"></i>
                         </button>
                         @endif
+                        @if(in_array($o->status, ['shipped', 'delivered', 'partially_returned']))
+                        <a href="{{ route('sales.returns.create', ['order_number' => $o->order_number]) }}"
+                            class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fecaca;font-size:.65rem;" title="Return Order">
+                            <i class="fas fa-undo-alt"></i>
+                        </a>
+                        @endif
                     </td>
                 </tr>
                 @empty

@@ -178,6 +178,23 @@ class SourcingController extends Controller
             }
 
             $d = $item->product_details ?? [];
+
+            $mergedDetails = LiveSheetItem::mergeWithDefaults(array_merge($d, [
+                'vendor_fob'  => $item->vendor_price ?? 0,
+                'barcode'     => $product->barcode ?? ($d['barcode'] ?? null),
+                'sap_code'    => $product->sap_code ?? ($d['sap_code'] ?? null),
+                'description' => $product->description ?? ($d['description'] ?? null),
+                'length'      => $product->length ?? ($d['length'] ?? null),
+                'width'       => $product->width ?? ($d['width'] ?? null),
+                'height'      => $product->height ?? ($d['height'] ?? null),
+                'weight'      => $product->weight ?? ($d['weight'] ?? null),
+                'material'    => $d['material'] ?? null,
+                'color'       => $d['color'] ?? null,
+                'category'     => $d['category'] ?? null,
+                'sub_category' => $d['sub_category'] ?? null,
+                'comments'     =>  $d['comments'] ?? null
+            ]));
+
             LiveSheetItem::create([
                 'live_sheet_id'   => $liveSheet->id,
                 'product_id'      => $product->id,
@@ -188,7 +205,7 @@ class SourcingController extends Controller
                 'total_cbm'       => 0,
                 'weight_per_unit' => $d['weight_grams'] ?? 0,
                 'total_weight'    => $d['weight_grams'] ?? 0,
-                'product_details' => $d,
+                'product_details' => $mergedDetails,
             ]);
         }
         $offerSheet->update(['status' => 'live_sheet_created']);
@@ -256,7 +273,7 @@ class SourcingController extends Controller
             : $activeCompany;
 
         $vendors = Vendor::with('user')
-            ->whereHas('user', fn ($q) => $q->whereJsonContains('company_codes', $companyFilter)) 
+            ->whereHas('user', fn ($q) => $q->whereJsonContains('company_codes', $companyFilter))
             // ->when($request->search, fn ($q, $v) => $q->where(function ($q2) use ($v) {
             //     $q2->where('vendor_code', 'like', "%{$v}%")
             //        ->orWhere('company_name', 'like', "%{$v}%");
@@ -541,14 +558,14 @@ class SourcingController extends Controller
         };
 
         // $totalValue = $selectedItems->sum(fn ($i) => floatval($i->total_price));
-        
+
         $totalValue = $selectedItems->sum(function ($item) {
             $d = $item->product_details ?? [];
             $finalQty = floatval($d['final_qty'] ?? $item->quantity ?? 0);
             $finalFob = floatval($d['final_fob'] ?? $d['vendor_fob'] ?? $item->unit_price ?? 0);
             return round($finalQty * $finalFob, 2);
         });
- 
+
         $consignment = Consignment::create([
             'consignment_number' => Consignment::generateNumber($liveSheet->company_code, $country),
             'vendor_id'          => $liveSheet->vendor_id,
@@ -559,7 +576,7 @@ class SourcingController extends Controller
             'status'             => 'created',
             'total_items'        => $selectedItems->sum('quantity'),
             'total_cbm'          => $selectedItems->sum('total_cbm'),
-            'total_value'        => $totalValue,  
+            'total_value'        => $totalValue,
             'created_by'         => auth()->id(),
             'created_at' => $request->custom_date ? \Carbon\Carbon::parse($request->custom_date) : now(),
 
@@ -1570,5 +1587,89 @@ class SourcingController extends Controller
         }
 
         return back()->with('success', "Product {$sku} removed from offer sheet.");
+    }
+
+
+    public function editVendor(Vendor $vendor)
+    {
+        $categories = \App\Models\Category::whereNull('parent_id')
+            ->orderBy('name')
+            ->get();
+
+        $vendor->load('categories', 'documents');
+
+        return view('sourcing.vendors.edit', compact('vendor', 'categories'));
+    }
+
+    public function updateVendor(Request $request, Vendor $vendor)
+    {
+        $request->validate([
+            'company_name'    => 'required|string|max:255',
+            'contact_person'  => 'required|string|max:255',
+            'email'           => 'required|email|max:255',
+            'phone'           => 'required|string|max:20',
+            'address'         => 'nullable|string|max:500',
+            'street_address'  => 'nullable|string|max:500',
+            'city'            => 'nullable|string|max:100',
+            'province_state'  => 'nullable|string|max:100',
+            'pincode'         => 'nullable|string|max:10',
+            'country'         => 'nullable|string|max:100',
+            // 'gst_number'      => 'nullable|string|max:20',
+            // 'iec_code'        => 'nullable|string|max:20',
+            // 'rex_number'      => 'nullable|string|max:20',
+            // 'msme_number'     => 'nullable|string|max:50',
+            // 'landline'        => 'nullable|string|max:20',
+            // 'official_website' => 'nullable|string|max:255',
+            // 'bank_name'       => 'nullable|string|max:255',
+            // 'bank_ifsc'       => 'nullable|string|max:20',
+            // 'bank_swift_code' => 'nullable|string|max:11',
+            // 'bank_account_number' => 'nullable|string|max:50',
+            // 'finance_contact_person' => 'nullable|string|max:255',
+            'categories'      => 'nullable|array|max:2',
+            'categories.*'    => 'exists:categories,id',
+        ], [
+            'categories.max' => 'You can assign a maximum of 2 categories per vendor.',
+        ]);
+
+        try {
+            \DB::beginTransaction();
+
+            // $vendor->update($request->only([
+            //     'company_name', 'contact_person', 'email', 'phone',
+            //     'address', 'street_address', 'city', 'province_state',
+            //     'pincode', 'country', 'gst_number', 'iec_code',
+            //     'rex_number', 'msme_number', 'landline', 'official_website',
+            //     'bank_name', 'bank_ifsc', 'bank_swift_code', 'bank_account_number',
+            //     'finance_contact_person',
+            // ]));
+
+            $vendor->update($request->only([
+                          'company_name', 'contact_person', 'email', 'phone',
+                          'address', 'street_address', 'city', 'province_state',
+                          'pincode', 'country',
+                      ]));
+
+            // Sync categories (max 2)
+            $categoryIds = array_slice($request->input('categories', []), 0, 2);
+            $vendor->categories()->sync($categoryIds);
+
+            \App\Models\ActivityLog::log('updated', 'vendor', $vendor, null, [
+                'updated_fields' => array_keys($request->only([
+                    'company_name', 'contact_person', 'email', 'phone',
+              'address', 'street_address', 'city', 'province_state',
+              'pincode', 'country',
+                ])),
+                'categories' => $categoryIds,
+            ], "Vendor {$vendor->company_name} basic info updated");
+
+            \DB::commit();
+
+            return redirect()->route('sourcing.vendors.show', $vendor)
+                ->with('success', 'Vendor basic information updated successfully.');
+        } catch (\Exception $e) {
+            \DB::rollBack();
+            \Log::error('Vendor update failed: ' . $e->getMessage());
+            return back()->with('error', 'Failed to update vendor: ' . $e->getMessage())->withInput();
+        }
     }
 }
