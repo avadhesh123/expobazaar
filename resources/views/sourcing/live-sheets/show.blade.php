@@ -325,9 +325,9 @@ shipping value = Qty Offered (Units/Sets) x vendor FOB --}}
                     $wsp = $landedCost * $wspFactor; 
 
                     $grossWeight += $d['master_carton_weight'] * $d['no_of_master_carton'];  //Gross weight = master carton weight x no. of master cartons                  
-                    $netWeight += $d['qty_offered']  * $d['weight']; //net weight = Qty Offered (Units/Sets) x product weight
-                    $shipValue = $d['qty_offered']  * $d['vendor_fob'];  //shipping value = Qty Offered (Units/Sets) x vendor FOB
-
+                    $netWeight += $d['final_qty']  * $d['weight']; //net weight = Qty Offered (Units/Sets) x product weight
+                    $shipValue += $d['final_qty']  * $d['final_fob'];  //shipping value = Qty Offered (Units/Sets) x vendor FOB
+                    //final_qty
                     @endphp
 
                     <tr id="ls-row-{{ $idx }}" data-duty="{{ $d['duty_percent'] ?? 0 }}" style="{{ ($item->is_selected ?? 1) ? 'background:#f0fdf4;' : 'background:#fef2f2;opacity:.7;' }}">
