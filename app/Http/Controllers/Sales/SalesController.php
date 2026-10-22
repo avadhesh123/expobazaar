@@ -769,6 +769,7 @@ class SalesController extends Controller
             'items.*.return_qty'       => 'nullable|integer|min:0',
             'items.*.condition_status' => 'nullable|in:good,damaged,defective,unsellable',
             'return_date'              => 'nullable|date',
+            'stock_type'                => 'required|in:restock,dispose',
         ]);
 
         $order = Order::withoutGlobalScopes()->with(['items.product' => fn ($q) => $q->withoutGlobalScopes()])->findOrFail($request->order_id);
@@ -840,13 +841,16 @@ class SalesController extends Controller
                 if (!$orderItem) {
                     continue;
                 }
+                if($request->stock_type === 'dispose') {
+                    $itemData['condition_status'] = 'unsellable';
+                }
                 $returnQty = intval($itemData['return_qty'] ?? 0);
                 $unitPrice = floatval($orderItem->unit_price);
                 $sku = $orderItem->sku ?? $orderItem->product->sku ?? '—';
                 $condition = $itemData['condition_status'] ?? 'good';
 
                 // Process return via allocation service (restores GRN sold_qty + gets correct WSP)
-                $returnResult = $allocationService->processReturn($order, $itemData['product_id'], $returnQty);
+                $returnResult = $allocationService->processReturn($order, $itemData['product_id'], $returnQty, $condition);
                 $returnAmount = $returnResult['return_amount'] ?? round(floatval($orderItem->unit_price) * $returnQty, 2);
                 $totalReturnAmount += $returnAmount;
 

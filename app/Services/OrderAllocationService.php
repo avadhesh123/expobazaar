@@ -464,7 +464,7 @@ class OrderAllocationService
      * 5. RETURN — Read WSP from original allocation + restore GRN
      * ═══════════════════════════════════════════════════════════
      */
-    public function processReturn(Order $order, int $productId, int $returnQty): array
+    public function processReturn(Order $order, int $productId, int $returnQty, string $condition = 'good'): array
     {
         $allocations = OrderItemAllocation::where('order_id', $order->id)
             ->where('product_id', $productId)
@@ -496,9 +496,9 @@ class OrderAllocationService
             ];
 
             // Restore GRN sold_qty
-            if ($alloc->grn_item_id) {
+            if ($condition === 'good' && $alloc->grn_item_id) {
                 GrnItem::where('id', $alloc->grn_item_id)->decrement('sold_qty', $allocQty);
-            } elseif ($alloc->grn_id) {
+            } elseif ($condition === 'good' && $alloc->grn_id) {
                 GrnItem::where('grn_id', $alloc->grn_id)
                     ->where('product_id', $productId)
                     ->first()

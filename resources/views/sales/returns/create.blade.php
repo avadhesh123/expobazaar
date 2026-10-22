@@ -147,7 +147,7 @@
                 <h3><i class="fas fa-clipboard-list" style="margin-right:.4rem;color:#e8a838;"></i> Return Details</h3>
             </div>
             <div class="card-body">
-                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.75rem;">
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:.75rem;">
                     <div>
                         <label style="font-size:.72rem;font-weight:600;color:#374151;display:block;margin-bottom:.25rem;">Reason <span style="color:#dc2626;">*</span></label>
                         <select name="reason" required style="width:100%;padding:.45rem .6rem;border:1.5px solid #d1d5db;border-radius:8px;font-size:.85rem;">
@@ -165,6 +165,13 @@
                         <label style="font-size:.72rem;font-weight:600;color:#374151;display:block;margin-bottom:.25rem;">Return Date</label>
                         <input type="date" name="return_date" value="{{ date('Y-m-d') }}"
                             style="width:100%;padding:.45rem .6rem;border:1.5px solid #d1d5db;border-radius:8px;font-size:.85rem;">
+                    </div>
+                    <div>
+                        <label style="font-size:.72rem;font-weight:600;color:#374151;display:block;margin-bottom:.25rem;">Stock Type</label>
+                        <select name="stock_type" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm">
+                            <option value="restock">Restock</option>
+                            <option value="dispose">Dispose</option>
+                        </select>
                     </div>
                     <div>
                         <label style="font-size:.72rem;font-weight:600;color:#374151;display:block;margin-bottom:.25rem;">Return to Warehouse</label>
