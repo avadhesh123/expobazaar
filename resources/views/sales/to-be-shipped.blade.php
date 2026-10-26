@@ -54,10 +54,14 @@
             @csrf
             <input type="file" name="csv_file" accept=".csv" required
                 style="font-size:.78rem;">
-            <button type="submit" class="btn btn-primary btn-sm"
-                onclick="return confirm('Upload and update shipping data?')">
-                <i class="fas fa-upload"></i> Upload CSV
-            </button>
+            @if(\App\Services\PermissionService::can(auth()->user(), 'order-management.update'))
+                <button type="submit" class="btn btn-primary btn-sm"
+                    onclick="return confirm('Upload and update shipping data?')">
+                    <i class="fas fa-upload"></i> Upload CSV
+                </button>
+                @else
+                <span style="font-size:.78rem;color:#dc2626;">You do not have permission to upload shipping data.</span>
+            @endif
         </form>
     </div>
 </div>

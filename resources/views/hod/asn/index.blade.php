@@ -129,6 +129,8 @@
                     </td>
 
                     <td>
+                      @if(\App\Services\PermissionService::can(auth()->user(), 'asn.approve'))
+
                         <div style="display:flex;gap:.25rem;flex-wrap:wrap;">
                             @if(in_array($asn->status, ['generated','locked']))
                                 <a href="{{ route('hod.pricing.prepare', $asn) }}" class="btn btn-primary btn-sm">
@@ -151,6 +153,9 @@
                                 </form>
                             @endif
                         </div>
+                        @else
+                        <span style="font-size:.78rem;color:#dc2626;">No permission for actions.</span>
+                        @endif
                     </td>
                 </tr>
                 @empty

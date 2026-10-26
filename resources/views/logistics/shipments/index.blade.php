@@ -92,23 +92,31 @@
                     <td style="font-size:.78rem;max-width:180px;">{{ $sh->consignments->pluck('vendor.company_name')->unique()->implode(', ') }}</td>
                     <td style="font-family:monospace;font-weight:700;">{{ number_format($sh->total_cbm, 2) }}</td>
                     <td style="text-align:center;">
-                        <input type="number" min="0" max="9999"
-                            value="{{ $sh->no_of_pallets ?? '' }}"
-                            placeholder="—"
-                            class="pallet-input"
-                            data-shipment-id="{{ $sh->id }}"
-                            style="width:70px;padding:.25rem .3rem;border:1px solid #d1d5db;border-radius:6px;font-size:.78rem;font-family:monospace;text-align:center;">
-                        <div class="pallet-status-{{ $sh->id }}" style="font-size:.5rem;height:.7rem;margin-top:.1rem;"></div>
+                        @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.shipment.create'))
+                            <input type="number" min="0" max="9999"
+                                value="{{ $sh->no_of_pallets ?? '' }}"
+                                placeholder="—"
+                                class="pallet-input"
+                                data-shipment-id="{{ $sh->id }}"
+                                style="width:70px;padding:.25rem .3rem;border:1px solid #d1d5db;border-radius:6px;font-size:.78rem;font-family:monospace;text-align:center;">
+                            <div class="pallet-status-{{ $sh->id }}" style="font-size:.5rem;height:.7rem;margin-top:.1rem;"></div>
+                        @else
+                            <span style="font-size:.78rem;color:#94a3b8;">No Access</span>
+                        @endif
                     </td>
                     <td style="text-align:center;">
-                        <input type="number" max="9999"
-                            step="0.01"
-                            value="{{ $sh->manpower_no_of_hours ?? '' }}"
-                            placeholder="0"
-                            class="manpower-input"
-                            data-shipment-id="{{ $sh->id }}"
-                            style="width:70px;padding:.25rem .3rem;border:1px solid #d1d5db;border-radius:6px;font-size:.78rem;font-family:monospace;text-align:center;">
-                        <div class="manpower-status-{{ $sh->id }}" style="font-size:.5rem;height:.7rem;margin-top:.1rem;"></div>
+                        @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.shipment.create'))
+                            <input type="number" max="9999"
+                                step="0.01"
+                                value="{{ $sh->manpower_no_of_hours ?? '' }}"
+                                placeholder="0"
+                                class="manpower-input"
+                                data-shipment-id="{{ $sh->id }}"
+                                style="width:70px;padding:.25rem .3rem;border:1px solid #d1d5db;border-radius:6px;font-size:.78rem;font-family:monospace;text-align:center;">
+                            <div class="manpower-status-{{ $sh->id }}" style="font-size:.5rem;height:.7rem;margin-top:.1rem;"></div>
+                       @else
+                            <span style="font-size:.78rem;color:#94a3b8;">No Access</span>
+                       @endif
                     </td>
                     <td>
                         <div style="display:flex;align-items:center;gap:.4rem;">
@@ -180,13 +188,14 @@
                             @if(in_array($sh->status, ['asn_generated','locked']) && $sh->asn)
                             <a href="{{ route('logistics.asn.download', $sh->asn) }}" class="btn btn-outline btn-sm" title="Download ASN"><i class="fas fa-download"></i></a>
                             @endif
-
-                            @if(!in_array($sh->status, ['cancelled', 'delivered']))
-                            <button type="button" class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fecaca;font-size:.65rem;"
-                                onclick="openCancelModal('{{ route('logistics.shipments.cancel', $sh) }}', '{{ $sh->shipment_number }}')" title="Cancel Shipment">
-                                <i class="fas fa-times-circle"></i>
-                            </button>
-                            @endif
+                            @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.shipment.lock'))
+                                @if(!in_array($sh->status, ['cancelled', 'delivered']))
+                                <button type="button" class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fecaca;font-size:.65rem;"
+                                    onclick="openCancelModal('{{ route('logistics.shipments.cancel', $sh) }}', '{{ $sh->shipment_number }}')" title="Cancel Shipment">
+                                    <i class="fas fa-times-circle"></i>
+                                </button>
+                                @endif
+                            @endif    
 
                             @if($sh->status === 'cancelled')
                             <div style="padding:.6rem 1rem;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;margin-bottom:1rem;">

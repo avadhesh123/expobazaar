@@ -21,8 +21,10 @@
                 <div><label style="font-size:.7rem;font-weight:600;color:#64748b;">Warehouse *</label><select name="warehouse_id" required style="padding:.4rem .5rem;border:1px solid #bbf7d0;border-radius:8px;">@foreach($warehouses as $w)<option value="{{ $w->id }}">{{ $w->name }} ({{ $w->company_code }})</option>@endforeach</select></div>
                 <div><label style="font-size:.7rem;font-weight:600;color:#64748b;">Month</label><select name="month" required style="padding:.4rem .5rem;border:1px solid #bbf7d0;border-radius:8px;">@for($m=1;$m<=12;$m++)<option value="{{ $m }}" {{ $m==now()->subMonth()->month?'selected':'' }}>{{ date('M',mktime(0,0,0,$m,1)) }}</option>@endfor</select></div>
                 <div><label style="font-size:.7rem;font-weight:600;color:#64748b;">Year</label><input type="number" name="year" value="{{ date('Y') }}" required min="2024" style="width:80px;padding:.4rem .5rem;border:1px solid #bbf7d0;border-radius:8px;"></div>
+               @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.wh-charge-recon.run'))
                 <button type="submit" class="btn btn-success" onclick="return confirm('Calculate and save?')"><i class="fas fa-calculator"></i> Calculate & Save</button>
                 <!-- <button type="submit" name="dry_run" value="1" class="btn btn-outline"><i class="fas fa-eye"></i> Preview</button> -->
+             @endif
             </form>
         </div>
     </div>

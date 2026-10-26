@@ -155,10 +155,13 @@ $currency = $activeCurrencySymbol;
                         <input type="date" name="shipped_date" class="form-control" value="{{ now()->format('Y-m-d') }}">
                     </div>
                 </div>
-
+                @if(\App\Services\PermissionService::can(auth()->user(), 'order-management.update'))
                 <button type="submit" class="btn btn-primary btn-sm" style="margin-top:1rem;">
                     <i class="fas fa-plus"></i> Add Tracking
                 </button>
+                @else
+                <span style="font-size:.78rem;color:#dc2626;">You do not have permission to add tracking information.</span>
+                @endif
             </div>
         </form>
 

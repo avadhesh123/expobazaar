@@ -9,14 +9,16 @@ $disabled = $liveSheet->is_locked ? 'disabled' : '';
 @endphp
 <div style="display:flex;gap:.5rem;margin-bottom:1.25rem;">
     <a href="{{ route('sourcing.live-sheets') }}" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> All Live Sheets</a>
-    @if(($liveSheet->status === 'submitted' || $liveSheet->status === 'unlocked' || $liveSheet->status === 'draft') && !$liveSheet->is_locked)
-        @if($liveSheet->canBeLocked() || $liveSheet->unlocked_by > 0)
-            <form method="POST" action="{{ route('sourcing.live-sheets.approve', $liveSheet) }}" style="display:inline;" onsubmit="return confirm('Approve and lock this live sheet?')">
-                @csrf
-                <button type="submit" class="btn btn-success btn-sm"><i class="fas fa-lock"></i> Approve & Lock</button>
-            </form>
-        @else
-            <button class="btn btn-secondary" disabled>Approve & Lock (Waiting for SAP codes)</button>
+     @if(\App\Services\PermissionService::can(auth()->user(), ' live-sheet.create')) 
+        @if(($liveSheet->status === 'submitted' || $liveSheet->status === 'unlocked' || $liveSheet->status === 'draft') && !$liveSheet->is_locked)
+            @if($liveSheet->canBeLocked() || $liveSheet->unlocked_by > 0)
+                <form method="POST" action="{{ route('sourcing.live-sheets.approve', $liveSheet) }}" style="display:inline;" onsubmit="return confirm('Approve and lock this live sheet?')">
+                    @csrf
+                    <button type="submit" class="btn btn-success btn-sm"><i class="fas fa-lock"></i> Approve & Lock</button>
+                </form>
+            @else
+                <button class="btn btn-secondary" disabled>Approve & Lock (Waiting for SAP codes)</button>
+            @endif
         @endif
     @endif
     @if($liveSheet->is_locked && !$liveSheet->consignment)
@@ -98,7 +100,7 @@ shipping value = Qty Offered (Units/Sets) x vendor FOB --}}
                     class="btn btn-outline btn-sm" style="margin-right:.5rem;">
                     <i class="fas fa-download"></i> Download Barcodes
                 </a>
-
+                @if(\App\Services\PermissionService::can(auth()->user(), ' live-sheet.create')) 
                 <!-- Upload -->
                 <form method="POST" action="{{ route('sourcing.live-sheets.barcode.upload', $liveSheet) }}"
                     enctype="multipart/form-data" style="display:inline;">
@@ -110,6 +112,7 @@ shipping value = Qty Offered (Units/Sets) x vendor FOB --}}
                         <i class="fas fa-upload"></i> Upload Barcodes
                     </button>
                 </form>
+                @endif
             </div>
 
             <div style="font-size:.75rem;color:#64748b;">
@@ -121,6 +124,7 @@ shipping value = Qty Offered (Units/Sets) x vendor FOB --}}
     </div>
 </div>
 {{-- Bulk fill panel --}}
+
 @if(!$liveSheet->is_locked)
 <div class="card" style="margin-bottom:1rem;border-color:#fcd34d;">
     <div class="card-header" style="background:#fffbeb;padding:.65rem 1rem;">
@@ -131,14 +135,18 @@ shipping value = Qty Offered (Units/Sets) x vendor FOB --}}
             <label style="font-size:.68rem;font-weight:700;color:#64748b;text-transform:uppercase;display:block;margin-bottom:.2rem;">Freight Factor</label>
             <div style="display:flex;gap:.3rem;">
                 <input type="number" id="bulkFreightFactor" step="0.01" min="0" placeholder="0.00" style="width:90px;padding:.35rem .5rem;border:1px solid #d1d5db;border-radius:6px;font-size:.82rem;font-family:monospace;text-align:right;">
+              @if(\App\Services\PermissionService::can(auth()->user(), ' live-sheet.create')) 
                 <button type="button" onclick="bulkFill('freight_factor','bulkFreightFactor')" class="btn btn-outline btn-sm"><i class="fas fa-arrow-right"></i> Apply to All</button>
+                @endif            
             </div>
         </div>
         <div>
             <label style="font-size:.68rem;font-weight:700;color:#64748b;text-transform:uppercase;display:block;margin-bottom:.2rem;">WSP Factor</label>
             <div style="display:flex;gap:.3rem;">
                 <input type="number" id="bulkWspFactor" step="0.01" min="0" placeholder="0.00" style="width:90px;padding:.35rem .5rem;border:1px solid #d1d5db;border-radius:6px;font-size:.82rem;font-family:monospace;text-align:right;">
+              @if(\App\Services\PermissionService::can(auth()->user(), ' live-sheet.create')) 
                 <button type="button" onclick="bulkFill('wsp_factor','bulkWspFactor')" class="btn btn-outline btn-sm"><i class="fas fa-arrow-right"></i> Apply to All</button>
+                @endif            
             </div>
         </div>
         <!-- <div>
@@ -496,9 +504,13 @@ shipping value = Qty Offered (Units/Sets) x vendor FOB --}}
             <input type="text" name="change_reason" placeholder="e.g. Price negotiation round 2, Qty adjusted per vendor capacity..." style="width:100%;padding:.4rem .65rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;">
         </div>
         <div style="display:flex;gap:.5rem;">
+            @if(\App\Services\PermissionService::can(auth()->user(), ' live-sheet.create')) 
             <a href="{{ route('sourcing.live-sheets.history', $liveSheet) }}" class="btn btn-outline"><i class="fas fa-history" style="margin-right:.3rem;"></i> View Change History</a>
             <a href="{{ route('sourcing.live-sheets') }}" class="btn btn-outline">Back</a>
             <button type="submit" class="btn btn-primary" onclick="return confirm('Save sourcing updates?')"><i class="fas fa-save" style="margin-right:.3rem;"></i> Save Sourcing Updates</button>
+            @else
+                <a href="{{ route('sourcing.live-sheets') }}" class="btn btn-outline">No More Access</a>
+            @endif
         </div>
     </div>
 </form>

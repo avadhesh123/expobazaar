@@ -138,32 +138,36 @@
                     </td>
                     <td>
                         <a href="{{ route('sales.orders.show', $o) }}" class="btn btn-outline btn-sm"><i class="fas fa-eye"></i></a>
-                        {{-- Cancel Button - Only for open or label_created --}}
-                        @if(in_array($o->status, ['open', 'label_created', 'pending']))
-                        <button onclick="cancelOrder('{{ $o->id }}', '{{ $o->order_number }}')"
-                            class="btn btn-danger btn-sm" style="margin-left:4px;">
-                            <i class="fas fa-times"></i>
-                        </button>
-                        @endif
-                        {{-- Change Status Button --}}
-                        @if(!in_array($o->status, ['delivered', 'cancelled', 'refunded']))
-                        <button onclick="changeOrderStatus('{{ $o->id }}', '{{ $o->order_number }}', '{{ $o->status }}')"
-                            class="btn btn-warning btn-sm" style="margin-left:4px;">
-                            <i class="fas fa-edit"></i>
-                        </button>
-                        @endif
+                       @if(\App\Services\PermissionService::can(auth()->user(), 'order-management.update'))
+                                {{-- Cancel Button - Only for open or label_created --}}
+                                @if(in_array($o->status, ['open', 'label_created', 'pending']))
+                                <button onclick="cancelOrder('{{ $o->id }}', '{{ $o->order_number }}')"
+                                    class="btn btn-danger btn-sm" style="margin-left:4px;">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                                @endif
+                                {{-- Change Status Button --}}
+                                @if(!in_array($o->status, ['delivered', 'cancelled', 'refunded']))
+                                <button onclick="changeOrderStatus('{{ $o->id }}', '{{ $o->order_number }}', '{{ $o->status }}')"
+                                    class="btn btn-warning btn-sm" style="margin-left:4px;">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                @endif
 
-                        @if(auth()->user()->isAdmin() || \App\Services\PermissionService::can(auth()->user(), 'sales.orders.delete'))
-                        <button type="button" class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fecaca;font-size:.65rem;"
-                            onclick="openDeleteOrderModal({{ $o->id }}, '{{ $o->order_number }}', '{{ $o->status }}')" title="Delete Order">
-                            <i class="fas fa-trash"></i>
-                        </button>
-                        @endif
-                        @if(in_array($o->status, ['shipped', 'delivered', 'partially_returned']))
-                        <a href="{{ route('sales.returns.create', ['order_number' => $o->order_number]) }}"
-                            class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fecaca;font-size:.65rem;" title="Return Order">
-                            <i class="fas fa-undo-alt"></i>
-                        </a>
+                                @if(auth()->user()->isAdmin() || \App\Services\PermissionService::can(auth()->user(), 'sales.orders.delete'))
+                                <button type="button" class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fecaca;font-size:.65rem;"
+                                    onclick="openDeleteOrderModal({{ $o->id }}, '{{ $o->order_number }}', '{{ $o->status }}')" title="Delete Order">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                @endif
+                                @if(in_array($o->status, ['shipped', 'delivered', 'partially_returned']))
+                                <a href="{{ route('sales.returns.create', ['order_number' => $o->order_number]) }}"
+                                    class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fecaca;font-size:.65rem;" title="Return Order">
+                                    <i class="fas fa-undo-alt"></i>
+                                </a>
+                                @endif
+                        @else
+                        <span style="font-size:.68rem;color:#dc2626;">No more actions available for your role.</span>
                         @endif
                     </td>
                 </tr>

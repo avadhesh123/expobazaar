@@ -9,8 +9,9 @@
     @else
         <a href="{{ route('sourcing.vendors') }}" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> Vendors</a>
     @endif
+     @if(\App\Services\PermissionService::can(auth()->user(), 'vendor.create')) 
     <a href="{{ route('sourcing.vendors.edit', $vendor) }}" class="btn btn-outline btn-sm" style="margin-bottom: 0.2rem;"><i class="fas fa-pen-to-square"></i> Edit</a>
-
+    @endif
 </div>
 
 {{-- Status Header --}}

@@ -45,7 +45,11 @@
                         <option value="2400">2400</option>
                     </select></div> -->
                  <div style="flex:1;min-width:200px;"><label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Product File *</label><input type="file" name="product_file" required accept=".csv,.xlsx" style="font-size:.82rem;"></div>
-                <button type="submit" class="btn btn-primary" onclick="return confirm('Upload dropship products?')"><i class="fas fa-upload"></i> Upload</button>
+                @if(\App\Services\PermissionService::can(auth()->user(), 'dropship.upload'))
+                    <button type="submit" class="btn btn-primary" onclick="return confirm('Upload dropship products?')"><i class="fas fa-upload"></i> Upload</button>
+                @else
+                    <span style="font-size:.78rem;color:#dc2626;">You do not have permission to upload dropship products.</span>
+                @endif
             </div>
         </form>
     </div>
@@ -99,7 +103,11 @@
                         <option value="set">Set Exact</option>
                     </select></div>
                 <div style="flex:1;min-width:180px;"><label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Inventory File *</label><input type="file" name="inventory_file" required accept=".csv,.xlsx" style="font-size:.82rem;"></div>
-                <button type="submit" class="btn btn-success" onclick="return confirm('Update inventory?')"><i class="fas fa-sync"></i> Update</button>
+                @if(\App\Services\PermissionService::can(auth()->user(), 'dropship.upload'))
+                    <button type="submit" class="btn btn-success" onclick="return confirm('Update inventory?')"><i class="fas fa-sync"></i> Update</button>
+                @else
+                    <span style="font-size:.78rem;color:#dc2626;">You do not have permission to update inventory.</span>
+                @endif
             </div>
         </form>
     </div>

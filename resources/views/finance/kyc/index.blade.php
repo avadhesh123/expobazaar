@@ -45,25 +45,28 @@
                     </div>
                 </div>
             </div>
+            @if(\App\Services\PermissionService::can(auth()->user(), 'kyc.approve'))
+                {{-- Approval Form --}}
+                <form method="POST" action="{{ route('finance.kyc.approve', $vendor) }}" style="display:flex;gap:.5rem;align-items:flex-end;margin-top:.75rem;padding-top:.75rem;border-top:1px dashed #e2e8f0;">
+                    @csrf
+                    <div style="flex:1;max-width:260px;">
+                        <label style="font-size:.72rem;font-weight:700;color:#1e40af;display:block;margin-bottom:.2rem;">Assign Vendor Code <span style="color:#dc2626;">*</span></label>
+                        <input type="text" name="vendor_code" value="{{ old('vendor_code', $vendor->vendor_code) }}" required maxlength="50" pattern="[A-Za-z0-9\-_]+" placeholder="e.g. VIN00123" style="width:100%;padding:.45rem .6rem;border:2px solid #93c5fd;border-radius:8px;font-family:monospace;font-size:.88rem;text-transform:uppercase;background:#fff;" title="Letters, digits, hyphens, underscores only">
+                    </div>
+                    <button type="submit" class="btn btn-success" onclick="return confirm('Approve KYC and assign this vendor code? The code will become permanent and contract will be sent.')"><i class="fas fa-check"></i> Approve KYC</button>
+                    <button type="button" class="btn btn-outline" style="color:#dc2626;border-color:#fca5a5;" onclick="document.getElementById('reject-{{ $vendor->id }}').style.display='block';this.style.display='none';"><i class="fas fa-times"></i> Reject</button>
+                </form>
 
-            {{-- Approval Form --}}
-            <form method="POST" action="{{ route('finance.kyc.approve', $vendor) }}" style="display:flex;gap:.5rem;align-items:flex-end;margin-top:.75rem;padding-top:.75rem;border-top:1px dashed #e2e8f0;">
-                @csrf
-                <div style="flex:1;max-width:260px;">
-                    <label style="font-size:.72rem;font-weight:700;color:#1e40af;display:block;margin-bottom:.2rem;">Assign Vendor Code <span style="color:#dc2626;">*</span></label>
-                    <input type="text" name="vendor_code" value="{{ old('vendor_code', $vendor->vendor_code) }}" required maxlength="50" pattern="[A-Za-z0-9\-_]+" placeholder="e.g. VIN00123" style="width:100%;padding:.45rem .6rem;border:2px solid #93c5fd;border-radius:8px;font-family:monospace;font-size:.88rem;text-transform:uppercase;background:#fff;" title="Letters, digits, hyphens, underscores only">
-                </div>
-                <button type="submit" class="btn btn-success" onclick="return confirm('Approve KYC and assign this vendor code? The code will become permanent and contract will be sent.')"><i class="fas fa-check"></i> Approve KYC</button>
-                <button type="button" class="btn btn-outline" style="color:#dc2626;border-color:#fca5a5;" onclick="document.getElementById('reject-{{ $vendor->id }}').style.display='block';this.style.display='none';"><i class="fas fa-times"></i> Reject</button>
-            </form>
-
-            {{-- Reject Form (hidden by default) --}}
-            <form method="POST" action="{{ route('finance.kyc.reject', $vendor) }}" id="reject-{{ $vendor->id }}" style="display:none;margin-top:.75rem;padding:.75rem;background:#fef2f2;border-radius:8px;border:1px solid #fca5a5;">
-                @csrf
-                <label style="font-size:.72rem;font-weight:700;color:#dc2626;display:block;margin-bottom:.2rem;">Rejection Reason <span>*</span></label>
-                <textarea name="reason" required rows="2" placeholder="Explain why the KYC is being rejected..." style="width:100%;padding:.5rem;border:1px solid #fca5a5;border-radius:6px;font-family:inherit;font-size:.82rem;margin-bottom:.5rem;"></textarea>
-                <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Reject this KYC? Vendor will be notified.')"><i class="fas fa-times"></i> Confirm Rejection</button>
-            </form>
+                {{-- Reject Form (hidden by default) --}}
+                <form method="POST" action="{{ route('finance.kyc.reject', $vendor) }}" id="reject-{{ $vendor->id }}" style="display:none;margin-top:.75rem;padding:.75rem;background:#fef2f2;border-radius:8px;border:1px solid #fca5a5;">
+                    @csrf
+                    <label style="font-size:.72rem;font-weight:700;color:#dc2626;display:block;margin-bottom:.2rem;">Rejection Reason <span>*</span></label>
+                    <textarea name="reason" required rows="2" placeholder="Explain why the KYC is being rejected..." style="width:100%;padding:.5rem;border:1px solid #fca5a5;border-radius:6px;font-family:inherit;font-size:.82rem;margin-bottom:.5rem;"></textarea>
+                    <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Reject this KYC? Vendor will be notified.')"><i class="fas fa-times"></i> Confirm Rejection</button>
+                </form>
+            @else
+                <div style="font-size:.78rem;color:#dc2626;margin-top:.75rem;">You do not have permission to approve or reject KYC submissions.</div>
+            @endif
         </div>
         @empty
         <div style="text-align:center;padding:3rem;color:#94a3b8;">

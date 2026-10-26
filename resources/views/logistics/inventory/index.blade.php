@@ -61,7 +61,9 @@
             <div style="margin-left:auto;display:flex;gap:.4rem;">
                 <a href="{{ route('logistics.inventory.download', request()->query()) }}" class="btn btn-outline btn-sm"><i class="fas fa-download"></i> CSV</a>
                 <a href="{{ route('logistics.inventory.ageing') }}" class="btn btn-outline btn-sm"><i class="fas fa-clock"></i> Ageing</a>
+                @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.inventory.transfer'))
                 <a href="{{ route('logistics.inventory.allocation') }}" class="btn btn-outline btn-sm"><i class="fas fa-exchange-alt"></i> Transfer</a>
+                @endif  
             </div>
         </form>
     </div>

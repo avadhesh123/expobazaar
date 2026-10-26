@@ -6,7 +6,9 @@
 <div class="grid-2">
     {{-- CREATE --}}
     <div class="card">
-        <div class="card-header"><h3><i class="fas fa-plus-circle" style="margin-right:.5rem;color:#2d6a4f;"></i> Add Sales Channel</h3></div>
+        <div class="card-header">
+            <h3><i class="fas fa-plus-circle" style="margin-right:.5rem;color:#2d6a4f;"></i> Add Sales Channel</h3>
+        </div>
         <div class="card-body">
             <form method="POST" action="{{ route('admin.sales-channels.store') }}">
                 @csrf
@@ -53,27 +55,41 @@
                         @endforeach
                     </div>
                 </div>
+                @if(\App\Services\PermissionService::can(auth()->user(), 'sales-channel.create'))
                 <button type="submit" class="btn btn-primary"><i class="fas fa-save" style="margin-right:.3rem;"></i> Add Channel</button>
+                @endif
             </form>
         </div>
     </div>
 
     {{-- LIST --}}
     <div class="card">
-        <div class="card-header"><h3><i class="fas fa-store" style="margin-right:.5rem;color:#e8a838;"></i> All Channels ({{ $channels->total() }})</h3></div>
+        <div class="card-header">
+            <h3><i class="fas fa-store" style="margin-right:.5rem;color:#e8a838;"></i> All Channels ({{ $channels->total() }})</h3>
+        </div>
         <div class="card-body" style="padding:0;overflow-x:auto;">
             <table class="data-table" style="font-size:.78rem;">
-                <thead><tr style="background:#f0f4f8;"><th>Channel</th><th>Type</th><th>Division</th><th>Commission</th><th>Companies</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead>
+                    <tr style="background:#f0f4f8;">
+                        <th>Channel</th>
+                        <th>Type</th>
+                        <th>Division</th>
+                        <th>Commission</th>
+                        <th>Companies</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
                 <tbody>
                     @forelse($channels as $ch)
                     <tr>
                         <td>
                             <div style="display:flex;align-items:center;gap:.5rem;">
                                 @php
-                                    $icons = ['amazon'=>'fab fa-amazon','shopify'=>'fab fa-shopify','wayfair'=>'fas fa-couch','faire'=>'fas fa-handshake','giga'=>'fas fa-bolt'];
-                                    $icon = $icons[strtolower($ch->slug)] ?? ($ch->type==='offline'?'fas fa-store-alt':'fas fa-globe');
-                                    $colors = ['amazon'=>'#ff9900','shopify'=>'#96bf48','wayfair'=>'#7b2d8e','faire'=>'#1a1a2e','giga'=>'#e8a838'];
-                                    $color = $colors[strtolower($ch->slug)] ?? '#64748b';
+                                $icons = ['amazon'=>'fab fa-amazon','shopify'=>'fab fa-shopify','wayfair'=>'fas fa-couch','faire'=>'fas fa-handshake','giga'=>'fas fa-bolt'];
+                                $icon = $icons[strtolower($ch->slug)] ?? ($ch->type==='offline'?'fas fa-store-alt':'fas fa-globe');
+                                $colors = ['amazon'=>'#ff9900','shopify'=>'#96bf48','wayfair'=>'#7b2d8e','faire'=>'#1a1a2e','giga'=>'#e8a838'];
+                                $color = $colors[strtolower($ch->slug)] ?? '#64748b';
                                 @endphp
                                 <div style="width:32px;height:32px;border-radius:6px;background:{{ $color }}15;display:flex;align-items:center;justify-content:center;">
                                     <i class="{{ $icon }}" style="color:{{ $color }};font-size:.8rem;"></i>
@@ -90,7 +106,11 @@
                         <td>@foreach($ch->company_codes??[] as $c)<span style="display:inline-block;padding:.1rem .3rem;background:#f1f5f9;border-radius:3px;font-size:.65rem;font-weight:600;margin:.05rem;">{{ $c }}</span>@endforeach</td>
                         <td><span class="badge {{ $ch->is_active?'badge-success':'badge-gray' }}">{{ $ch->is_active?'Active':'Inactive' }}</span></td>
                         <td>
+                            @if(\App\Services\PermissionService::can(auth()->user(), 'sales-channel.edit'))
                             <button type="button" class="btn btn-outline btn-sm" onclick="editChannel({{ $ch->id }})" title="Edit"><i class="fas fa-edit"></i></button>
+                            @else
+                            <span style="font-size:.7rem;color:#94a3b8;">View Only</span>
+                            @endif
                         </td>
                     </tr>
 
@@ -149,7 +169,9 @@
                         </td>
                     </tr>
                     @empty
-                    <tr><td colspan="7" style="text-align:center;padding:2rem;color:#94a3b8;">No sales channels yet.</td></tr>
+                    <tr>
+                        <td colspan="7" style="text-align:center;padding:2rem;color:#94a3b8;">No sales channels yet.</td>
+                    </tr>
                     @endforelse
                 </tbody>
             </table>
@@ -161,9 +183,9 @@
 </div>
 
 <script>
-function editChannel(id) {
-    var row = document.getElementById('edit-row-' + id);
-    row.style.display = row.style.display === 'none' ? '' : 'none';
-}
+    function editChannel(id) {
+        var row = document.getElementById('edit-row-' + id);
+        row.style.display = row.style.display === 'none' ? '' : 'none';
+    }
 </script>
 @endsection

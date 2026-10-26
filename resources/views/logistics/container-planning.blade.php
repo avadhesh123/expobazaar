@@ -89,7 +89,9 @@
                     <input type="date" name="custom_date" value="{{ old('custom_date', date('Y-m-d')) }}" style="max-width:200px;">
                 </div>
                 {{-- End of Date Input --}}
+                @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.shipment.create'))
                 <button type="submit" class="btn btn-primary"><i class="fas fa-ship" style="margin-right:.3rem;"></i> Create Shipment</button>
+                @endif
             </div>
         </div>
     </div>

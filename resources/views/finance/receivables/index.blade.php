@@ -86,12 +86,16 @@
                     <td style="font-family:monospace;font-weight:600;">{{$activeCurrencySymbol}}{{ number_format($r->amount_received, 2) }}</td>
                     <td><span class="badge {{ ['unpaid'=>'badge-danger','partial'=>'badge-warning','paid'=>'badge-success'][$r->payment_status] ?? 'badge-gray' }}">{{ ucfirst($r->payment_status) }}</span></td>
                     <td>
+                        @if(\App\Services\PermissionService::can(auth()->user(), 'receivable.edit'))
                         <div style="display:flex;gap:.25rem;">
                             <button type="button" class="btn btn-outline btn-sm" title="Edit Deductions" onclick="toggleRow('ded{{ $r->id }}')"><i class="fas fa-edit"></i></button>
                             @if($r->payment_status !== 'paid')
                             <button type="button" class="btn btn-success btn-sm" title="Record Payment" onclick="toggleRow('pay{{ $r->id }}')"><i class="fas fa-dollar-sign"></i></button>
                             @endif
                         </div>
+                        @else
+                        <span style="font-size:.78rem;color:#dc2626;">No permission to edit.</span>
+                        @endif
                     </td>
                 </tr>
                 {{-- Deductions Row --}}

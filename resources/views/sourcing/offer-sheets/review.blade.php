@@ -45,18 +45,19 @@
 @endif
 
 {{-- Selection Form --}}
-@if(in_array($offerSheet->status, ['submitted', 'under_review']))
-<form method="POST" action="{{ route('sourcing.offer-sheets.select', $offerSheet) }}" id="selectionForm">
-    @csrf
-    <div style="padding:.65rem 1rem;background:#eff6ff;border-radius:8px;border:1px solid #bfdbfe;margin-bottom:1rem;font-size:.78rem;color:#1e40af;display:flex;justify-content:space-between;align-items:center;">
-        <span><i class="fas fa-info-circle" style="margin-right:.3rem;"></i> Select products using checkboxes, then click "Confirm Selection".</span>
-        <div style="display:flex;gap:.5rem;align-items:center;">
-            <span id="selectedCount" style="font-weight:700;">0</span> selected
-            <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Confirm product selection?')"><i class="fas fa-check"></i> Confirm Selection</button>
+ @if(\App\Services\PermissionService::can(auth()->user(), ' live-sheet.update')) 
+    @if(in_array($offerSheet->status, ['submitted', 'under_review']))
+    <form method="POST" action="{{ route('sourcing.offer-sheets.select', $offerSheet) }}" id="selectionForm">
+        @csrf
+        <div style="padding:.65rem 1rem;background:#eff6ff;border-radius:8px;border:1px solid #bfdbfe;margin-bottom:1rem;font-size:.78rem;color:#1e40af;display:flex;justify-content:space-between;align-items:center;">
+            <span><i class="fas fa-info-circle" style="margin-right:.3rem;"></i> Select products using checkboxes, then click "Confirm Selection".</span>
+            <div style="display:flex;gap:.5rem;align-items:center;">
+                <span id="selectedCount" style="font-weight:700;">0</span> selected
+                <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Confirm product selection?')"><i class="fas fa-check"></i> Confirm Selection</button>
+            </div>
         </div>
-    </div>
+    @endif
 @endif
-
 {{-- Products Table/Tile Toggle --}}
 <div class="card">
     <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">

@@ -16,33 +16,34 @@
                 <i class="fas fa-download"></i> Download ASN
             </a>
         @endif
-
-        @if(in_array($shipment->status, ['arrived','asn_generated','in_transit']) && !$shipment->grn)
-            <a href="{{ route('logistics.grn.upload', $shipment) }}" class="btn btn-primary btn-sm">
-                <i class="fas fa-upload"></i> Upload GRN
-            </a>
+        @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.shipment.create'))
+            @if(in_array($shipment->status, ['arrived','asn_generated','in_transit']) && !$shipment->grn)
+                <a href="{{ route('logistics.grn.upload', $shipment) }}" class="btn btn-primary btn-sm">
+                    <i class="fas fa-upload"></i> Upload GRN
+                </a>
+            @endif
         @endif
     </div>
-
-    <!-- Right Side - Lock Button -->
-   {{-- @if(in_array($shipment->status, ['consolidated', 'shipment']) && !$shipment->asn) --}}
-        <form method="POST" action="{{ route('logistics.shipments.lock', $shipment) }}" 
-              style="margin:0;" 
-              onsubmit="return confirm('Lock this shipment?\n\nThis will lock the shipment and auto-generate an ASN for HOD pricing.')">
-            @csrf
-             {{-- Add this inside each form, before the submit button --}}
-                <div class="form-group" style="background-color: #eba6a6;">
-                    <label>Created Date </label>
-                    <input type="date" name="custom_date" value="{{ old('custom_date', date('Y-m-d')) }}" style="max-width:200px;">
-                </div>
-                {{-- End of Date Input --}}
-            <button type="submit" class="btn btn-success">
-                <i class="fas fa-lock" style="margin-right:.4rem;"></i> 
-                Generate ASN
-            </button>
-        </form>
-   {{-- @endif  --}}
-
+    @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.shipment.create'))
+        <!-- Right Side - Lock Button -->
+    {{-- @if(in_array($shipment->status, ['consolidated', 'shipment']) && !$shipment->asn) --}}
+            <form method="POST" action="{{ route('logistics.shipments.lock', $shipment) }}" 
+                style="margin:0;" 
+                onsubmit="return confirm('Lock this shipment?\n\nThis will lock the shipment and auto-generate an ASN for HOD pricing.')">
+                @csrf
+                {{-- Add this inside each form, before the submit button --}}
+                    <div class="form-group" style="background-color: #eba6a6;">
+                        <label>Created Date </label>
+                        <input type="date" name="custom_date" value="{{ old('custom_date', date('Y-m-d')) }}" style="max-width:200px;">
+                    </div>
+                    {{-- End of Date Input --}}
+                <button type="submit" class="btn btn-success">
+                    <i class="fas fa-lock" style="margin-right:.4rem;"></i> 
+                    Generate ASN
+                </button>
+            </form>
+    {{-- @endif  --}}
+    @endif
 </div>
 
 {{-- Shipment Header --}}
@@ -441,9 +442,15 @@
         </div>
 
             <div style="margin-top:1.25rem;">
-                <button type="submit" class="btn btn-primary">
-                    <i class="fas fa-save" style="margin-right:.4rem;"></i> Save Milestone & Freight Info
-                </button>
+                @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.shipment.create'))
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save" style="margin-right:.4rem;"></i> Save Milestone & Freight Info
+                    </button>
+                    @else
+                    <div style="padding:.75rem;background:#f8fafc;border-radius:6px;color:#dc2626;">
+                        You do not have permission to update this shipment.
+                    </div>
+                @endif
             </div>
         </form>
 

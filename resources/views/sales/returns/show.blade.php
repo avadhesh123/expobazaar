@@ -83,55 +83,62 @@
         </table>
     </div>
 </div>
-
-{{-- Actions --}}
-<div class="card">
-    <div class="card-header"><h3><i class="fas fa-cogs" style="margin-right:.5rem;color:#64748b;"></i> Actions</h3></div>
-    <div class="card-body">
-        <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end;">
-            {{-- Update Status --}}
-            @if(!in_array($orderReturn->status, ['rejected','restocked']))
-            <form method="POST" action="{{ route('sales.returns.update-status', $orderReturn) }}" style="display:flex;gap:.5rem;align-items:flex-end;">
-                @csrf
-                <div>
-                    <label style="font-size:.68rem;font-weight:600;color:#64748b;">Update Status</label>
-                    <select name="status" required style="padding:.35rem .5rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;">
-                        <option value="received">Mark Received</option>
-                       <option value="inspected">Mark Inspected</option>
-                       <option value="approved">Approve</option><option value="rejected">Reject</option>
-                       <option value="refunded">Mark Refunded</option>
-                    </select>
-                </div>
-                <div style="flex:1;min-width:150px;">
-                    <label style="font-size:.68rem;font-weight:600;color:#64748b;">Notes</label>
-                    <input type="text" name="inspection_notes" placeholder="Optional notes..." style="padding:.35rem .5rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;width:100%;">
-                </div>
-                @if($orderReturn->status === 'approved')
-                <div>
-                    <label style="font-size:.68rem;font-weight:600;color:#64748b;">Refund Amount</label>
-                    <input type="number" step="0.01" name="refund_amount" value="{{ $orderReturn->total_return_amount }}" style="width:100px;padding:.35rem .5rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;font-family:monospace;">
-                </div>
+@if(\App\Services\PermissionService::can(auth()->user(), 'order-management.update'))
+    {{-- Actions --}}
+    <div class="card">
+        <div class="card-header"><h3><i class="fas fa-cogs" style="margin-right:.5rem;color:#64748b;"></i> Actions</h3></div>
+        <div class="card-body">
+            <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end;">
+                {{-- Update Status --}}
+                @if(!in_array($orderReturn->status, ['rejected','restocked']))
+                <form method="POST" action="{{ route('sales.returns.update-status', $orderReturn) }}" style="display:flex;gap:.5rem;align-items:flex-end;">
+                    @csrf
+                    <div>
+                        <label style="font-size:.68rem;font-weight:600;color:#64748b;">Update Status</label>
+                        <select name="status" required style="padding:.35rem .5rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;">
+                            <option value="received">Mark Received</option>
+                        <option value="inspected">Mark Inspected</option>
+                        <option value="approved">Approve</option><option value="rejected">Reject</option>
+                        <option value="refunded">Mark Refunded</option>
+                        </select>
+                    </div>
+                    <div style="flex:1;min-width:150px;">
+                        <label style="font-size:.68rem;font-weight:600;color:#64748b;">Notes</label>
+                        <input type="text" name="inspection_notes" placeholder="Optional notes..." style="padding:.35rem .5rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;width:100%;">
+                    </div>
+                    @if($orderReturn->status === 'approved')
+                    <div>
+                        <label style="font-size:.68rem;font-weight:600;color:#64748b;">Refund Amount</label>
+                        <input type="number" step="0.01" name="refund_amount" value="{{ $orderReturn->total_return_amount }}" style="width:100px;padding:.35rem .5rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;font-family:monospace;">
+                    </div>
+                    @endif
+                    <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Update return status?')"><i class="fas fa-save"></i> Update</button>
+                </form>
                 @endif
-                <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Update return status?')"><i class="fas fa-save"></i> Update</button>
-            </form>
-            @endif
 
-            {{-- Restock --}}
-            @if(in_array($orderReturn->status, ['approved','inspected']) && $orderReturn->items->where('restock', false)->where('condition_status', 'good')->isNotEmpty())
-            <form method="POST" action="{{ route('sales.returns.restock', $orderReturn) }}" style="margin-left:auto;">
-                @csrf
-                <button type="submit" class="btn btn-success btn-sm" onclick="return confirm('Restock all items in good condition back to inventory?')">
-                    <i class="fas fa-warehouse" style="margin-right:.3rem;"></i> Restock Good Items
-                </button>
-            </form>
+                {{-- Restock --}}
+                @if(in_array($orderReturn->status, ['approved','inspected']) && $orderReturn->items->where('restock', false)->where('condition_status', 'good')->isNotEmpty())
+                <form method="POST" action="{{ route('sales.returns.restock', $orderReturn) }}" style="margin-left:auto;">
+                    @csrf
+                    <button type="submit" class="btn btn-success btn-sm" onclick="return confirm('Restock all items in good condition back to inventory?')">
+                        <i class="fas fa-warehouse" style="margin-right:.3rem;"></i> Restock Good Items
+                    </button>
+                </form>
+                @endif
+            </div>
+
+            @if($orderReturn->inspection_notes)
+            <div style="margin-top:.75rem;padding:.5rem .75rem;background:#eff6ff;border-radius:6px;font-size:.78rem;color:#1e40af;">
+                <strong>Inspection Notes:</strong> {{ $orderReturn->inspection_notes }}
+            </div>
             @endif
         </div>
-
-        @if($orderReturn->inspection_notes)
-        <div style="margin-top:.75rem;padding:.5rem .75rem;background:#eff6ff;border-radius:6px;font-size:.78rem;color:#1e40af;">
-            <strong>Inspection Notes:</strong> {{ $orderReturn->inspection_notes }}
-        </div>
-        @endif
     </div>
-</div>
+@else
+    <div class="card">
+        <div class="card-body" style="font-size:.78rem;color:#dc2626;">
+            You do not have permission to perform actions on this return.
+        </div>
+    </div>
+@endif
 @endsection

@@ -32,9 +32,11 @@
                     <label style="font-size:.68rem;font-weight:600;color:#64748b;display:block;margin-bottom:.2rem;">Upload Completed Template</label>
                     <input type="file" name="listing_file" required accept=".xlsx,.xls,.csv" style="font-size:.78rem;">
                 </div>
-                <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Upload and update listings?')">
-                    <i class="fas fa-upload"></i> Upload
-                </button>
+                 @if(\App\Services\PermissionService::can(auth()->user(), 'listing-panel.update'))
+                    <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Upload and update listings?')">
+                        <i class="fas fa-upload"></i> Upload
+                    </button>
+                @endif
             </form>
         </div>
     </div>
@@ -91,7 +93,11 @@
             <h3><i class="fas fa-list" style="margin-right:.5rem;color:#1e3a5f;"></i> Platform Listing Status</h3>
             <div style="display:flex;gap:.4rem;align-items:center;">
                 <span style="font-size:.78rem;color:#64748b;">{{ $products->total() }} products</span>
+                @if(\App\Services\PermissionService::can(auth()->user(), 'listing-panel.update'))
                 <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Save all listing changes?')"><i class="fas fa-save"></i> Save All Changes</button>
+                @else
+                <span style="font-size:.78rem;color:#dc2626;">You do not have permission to update listing information.</span>
+                @endif
             </div>
         </div>
         <div class="card-body" style="padding:0;overflow-x:auto;">
@@ -136,8 +142,9 @@
         </div>
         @if($products->hasPages())<div style="padding:1rem 1.4rem;border-top:1px solid #e8ecf1;display:flex;justify-content:space-between;align-items:center;"><span style="font-size:.78rem;color:#64748b;">{{ $products->firstItem() }}–{{ $products->lastItem() }} of {{ $products->total() }}</span>{{ $products->links('pagination::tailwind') }}</div>@endif
     </div>
-
+@if(\App\Services\PermissionService::can(auth()->user(), 'listing-panel.update'))
     <div style="margin-top:1rem;display:flex;justify-content:flex-end;"><button type="submit" class="btn btn-primary" onclick="return confirm('Save all listing changes?')"><i class="fas fa-save" style="margin-right:.3rem;"></i> Save All Changes</button></div>
+@endif
 </form>
 
 {{-- Legend --}}

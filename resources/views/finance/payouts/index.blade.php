@@ -77,7 +77,11 @@
                     </select></div>
                 <div class="form-group" style="margin-bottom:0;"><label>Month *</label><select name="pay_month" required>@for($m=1;$m<=12;$m++)<option value="{{ $m }}" {{ $m==date('n')?'selected':'' }}>{{ date('F',mktime(0,0,0,$m,1)) }}</option>@endfor</select></div>
                 <div class="form-group" style="margin-bottom:0;"><label>Year *</label><input type="number" name="pay_year" value="{{ date('Y') }}" required min="2020" style="width:80px;"></div>
+                @if(\App\Services\PermissionService::can(auth()->user(), 'payout.calculate'))
                 <button type="submit" class="btn btn-secondary"><i class="fas fa-calculator" style="margin-right:.3rem;"></i> Calculate Payout</button>
+                @else
+                <span style="font-size:.78rem;color:#dc2626;">You do not have permission to calculate payouts.</span>
+                @endif
             </form>
         </div>
     </div>
@@ -169,15 +173,19 @@
                     <td>
                         <div style="display:flex;gap:.25rem;flex-wrap:wrap;">
                             <a href="{{ route('finance.payouts.show', $p) }}" class="btn btn-outline btn-sm" title="View Detail"><i class="fas fa-eye"></i></a>
-                            <a href="{{ route('finance.payouts.download', $p) }}" class="btn btn-outline btn-sm" title="Download XLSX"><i class="fas fa-download"></i></a>
-                            @if(!$isFullyPaid)
-                            <button type="button" class="btn btn-success btn-sm" title="Record Payment" onclick="openPaymentModal({{ $p->id }}, '{{ $p->vendor->company_name ?? '' }}', {{ $balance }}, {{ $netPayout }}, {{ $totalPaid }})"><i class="fas fa-credit-card"></i></button>
-                            @endif
-                            @if($isFullyPaid || $p->status === 'paid')
-                            <a href="{{ route('finance.payouts.advice', $p) }}" class="btn btn-outline btn-sm" title="Payment Advice"><i class="fas fa-file-download"></i></a>
-                            @if(!$p->vendor_invoice_file)
-                            <button type="button" class="btn btn-outline btn-sm" title="Upload Invoice" onclick="toggleRow('invForm{{ $p->id }}')"><i class="fas fa-upload"></i></button>
-                            @endif
+                           @if(\App\Services\PermissionService::can(auth()->user(), 'payout.process'))
+                                <a href="{{ route('finance.payouts.download', $p) }}" class="btn btn-outline btn-sm" title="Download XLSX"><i class="fas fa-download"></i></a>
+                                @if(!$isFullyPaid)
+                                <button type="button" class="btn btn-success btn-sm" title="Record Payment" onclick="openPaymentModal({{ $p->id }}, '{{ $p->vendor->company_name ?? '' }}', {{ $balance }}, {{ $netPayout }}, {{ $totalPaid }})"><i class="fas fa-credit-card"></i></button>
+                                @endif
+                                @if($isFullyPaid || $p->status === 'paid')
+                                    <a href="{{ route('finance.payouts.advice', $p) }}" class="btn btn-outline btn-sm" title="Payment Advice"><i class="fas fa-file-download"></i></a>
+                                    @if(!$p->vendor_invoice_file)
+                                    <button type="button" class="btn btn-outline btn-sm" title="Upload Invoice" onclick="toggleRow('invForm{{ $p->id }}')"><i class="fas fa-upload"></i></button>
+                                    @endif
+                                @endif
+                            @else
+                            <span style="font-size:.78rem;color:#dc2626;">No permission for actions.</span>
                             @endif
                         </div>
                     </td>

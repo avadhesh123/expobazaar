@@ -63,8 +63,10 @@
             </div>
             <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-filter"></i> Filter</button>
             <a href="{{ route('sourcing.vendors') }}" class="btn btn-outline btn-sm"><i class="fas fa-times"></i></a>
-            <a href="{{ route('sourcing.vendors.create') }}" class="btn btn-primary btn-sm" style="margin-left:auto;"><i class="fas fa-user-plus"></i> New Vendor Request</a>
-        </form>
+            @if(\App\Services\PermissionService::can(auth()->user(), 'vendor.create ')) 
+             <a href="{{ route('sourcing.vendors.create') }}" class="btn btn-primary btn-sm" style="margin-left:auto;"><i class="fas fa-user-plus"></i> New Vendor Request</a>
+             @endif
+            </form>
     </div>
 </div>
 
@@ -140,7 +142,9 @@
                     </td>
                     <td>
                     <a href="{{ route('sourcing.vendors.show', $v) }}" class="btn btn-outline btn-sm" style="margin-bottom: 0.2rem;"><i class="fas fa-eye"></i> View</a>
-                    <a href="{{ route('sourcing.vendors.edit', $v) }}" class="btn btn-outline btn-sm" style="margin-bottom: 0.2rem;"><i class="fas fa-pen-to-square"></i> Edit</a>
+                    @if(\App\Services\PermissionService::can(auth()->user(), 'vendor.create')) 
+                     <a href="{{ route('sourcing.vendors.edit', $v) }}" class="btn btn-outline btn-sm" style="margin-bottom: 0.2rem;"><i class="fas fa-pen-to-square"></i> Edit</a>
+                    @endif
                     </td>
 
                 </tr>

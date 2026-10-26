@@ -111,14 +111,30 @@
         <h3><i class="fas fa-bolt" style="margin-right:.5rem;color:#e8a838;"></i> Quick Actions</h3>
     </div>
     <div class="card-body" style="display:flex;flex-wrap:wrap;gap:.5rem;">
+        @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.container-planning.view'))
         <a href="{{ route('logistics.container-planning') }}" class="btn btn-outline"><i class="fas fa-cubes"></i> Container Planning</a>
+        @endif
+        @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.shipment.view'))
         <a href="{{ route('logistics.shipments') }}" class="btn btn-outline"><i class="fas fa-ship"></i> Shipments</a>
+        @endif
+        @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.grn.view'))
         <a href="{{ route('logistics.grn') }}" class="btn btn-outline"><i class="fas fa-clipboard-check"></i> GRN Management</a>
+        @endif
+        @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.inventory.view'))
         <a href="{{ route('logistics.inventory') }}" class="btn btn-outline"><i class="fas fa-boxes"></i> Inventory</a>
+        @endif
+        @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.inventory.ageing'))
         <a href="{{ route('logistics.inventory.ageing') }}" class="btn btn-outline"><i class="fas fa-clock"></i> Inventory Ageing</a>
+        @endif
+        @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.inventory.allocation'))
         <a href="{{ route('logistics.inventory.allocation') }}" class="btn btn-outline"><i class="fas fa-warehouse"></i> Warehouse Allocation</a>
+        @endif
+        @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.warehouse-charges'))
         <a href="{{ route('logistics.warehouse-charges') }}" class="btn btn-outline"><i class="fas fa-calculator"></i> Warehouse Charges</a>
+        @endif
+        @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.inventory.view'))
         <a href="{{ route('logistics.inventory.download', request()->query()) }}" class="btn btn-outline"><i class="fas fa-download"></i> Download Inventory</a>
+        @endif
     </div>
 </div>
 @endsection

@@ -42,8 +42,10 @@
                     <label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Remarks</label>
                     <input type="text" name="remarks" placeholder="Optional notes..." value="{{ old('remarks') }}" style="width:100%;padding:.4rem .6rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;">
                 </div>
-                <button type="submit" class="btn btn-primary"><i class="fas fa-save" style="margin-right:.3rem;"></i> Save</button>
+                @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.warehouse-pallets.create'))
+                 <button type="submit" class="btn btn-primary"><i class="fas fa-save" style="margin-right:.3rem;"></i> Save</button>
                 <span id="palletSaveStatus" style="font-size:.75rem;"></span>
+                @endif
             </div>
         </form>
 

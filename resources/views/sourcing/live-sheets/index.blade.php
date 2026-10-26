@@ -104,33 +104,33 @@
                                     <button type="submit" class="btn btn-success btn-sm"><i class="fas fa-lock"></i> Approve & Lock</button>
                                 </form>
                             @endif -->
+                                @if(\App\Services\PermissionService::can(auth()->user(), ' live-sheet.create')) 
+                                    @if(($ls->status === 'submitted' || $ls->status === 'unlocked') && !$ls->is_locked)
+                                        @if($ls->canBeLocked() || $ls->unlocked_by > 0)
+                                        <form method="POST" action="{{ route('sourcing.live-sheets.approve', $ls) }}" style="display:inline;" onsubmit="return confirm('Approve and lock this live sheet?')">
+                                            @csrf<button type="submit" class="btn btn-success btn-sm"><i class="fas fa-lock"></i> Approve & Lock</button>
+                                        </form>                                
+                                        @else
+                                        <span style="font-size:.72rem;color:#F5B027;padding:.3rem;display:flex;align-items:center;gap:.2rem;font-weight:600;"><i class="fas fa-clock"></i> Waiting for SAP Codes</span>
+                                        @endif
+                                    @endif
 
-                            @if(($ls->status === 'submitted' || $ls->status === 'unlocked') && !$ls->is_locked)
-                                @if($ls->canBeLocked() || $ls->unlocked_by > 0)
-                                <form method="POST" action="{{ route('sourcing.live-sheets.approve', $ls) }}" style="display:inline;" onsubmit="return confirm('Approve and lock this live sheet?')">
-                                    @csrf<button type="submit" class="btn btn-success btn-sm"><i class="fas fa-lock"></i> Approve & Lock</button>
-                                </form>                                
-                                @else
-                                <span style="font-size:.72rem;color:#F5B027;padding:.3rem;display:flex;align-items:center;gap:.2rem;font-weight:600;"><i class="fas fa-clock"></i> Waiting for SAP Codes</span>
+                                    {{-- Already has consignment --}}
+                                    @if($ls->is_locked)
+                                    <span style="display:flex;align-items:center;gap:.2rem;font-size:.72rem;color:#166534;font-weight:600;"><i class="fas fa-check-circle"></i> Sent to Vendor</span>
+                                    @endif
+
+                                    {{-- Add to actions column --}}
+                                    @if(auth()->user()->isAdmin() || \App\Services\PermissionService::can(auth()->user(), 'sourcing.live-sheet.delete'))
+                                    <form method="POST" action="{{ route('sourcing.live-sheets.delete', $ls) }}" style="display:inline;"
+                                        onsubmit="return confirm('Delete {{ $ls->live_sheet_number }} and all its items, WSP & commission revisions? This cannot be undone.')">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fecaca;" title="Delete">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                    @endif
                                 @endif
-                            @endif
-
-                            {{-- Already has consignment --}}
-                            @if($ls->is_locked)
-                            <span style="display:flex;align-items:center;gap:.2rem;font-size:.72rem;color:#166534;font-weight:600;"><i class="fas fa-check-circle"></i> Sent to Vendor</span>
-                            @endif
-
-                            {{-- Add to actions column --}}
-                            @if(auth()->user()->isAdmin() || \App\Services\PermissionService::can(auth()->user(), 'sourcing.live-sheet.delete'))
-                            <form method="POST" action="{{ route('sourcing.live-sheets.delete', $ls) }}" style="display:inline;"
-                                onsubmit="return confirm('Delete {{ $ls->live_sheet_number }} and all its items, WSP & commission revisions? This cannot be undone.')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fecaca;" title="Delete">
-                                    <i class="fas fa-trash"></i>
-                                </button>
-                            </form>
-                            @endif
-                            
                         </div>
                     </td>
                 </tr>

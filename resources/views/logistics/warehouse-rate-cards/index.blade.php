@@ -113,9 +113,14 @@
             </div>
 
             <div style="margin-top:.75rem;">
+                @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.wh-charge-recon.run'))
                 <button type="submit" class="btn btn-success">
                     <i class="fas fa-plus"></i> Create
                 </button>
+                @else
+                <div style="padding:.75rem;background:#fef2f2;border-radius:6px;color:#b91c1c;">
+                    You do not have permission to create a warehouse rate card.     
+                @endif
             </div>
         </form>
     </div>
@@ -184,7 +189,9 @@
                     <td>@php $sc = ['draft'=>'badge-gray','pending_approval'=>'badge-warning','approved'=>'badge-success','expired'=>'badge-gray']; @endphp<span class="badge {{ $sc[$rc->status] ?? 'badge-gray' }}">{{ ucfirst(str_replace('_',' ',$rc->status)) }}</span></td>
                     <td>
                         @if($rc->status==='draft')<form method="POST" action="{{ route('logistics.warehouse-rate-cards.submit', $rc) }}" style="display:inline;">@csrf<button class="btn btn-outline btn-sm"><i class="fas fa-paper-plane"></i></button></form>@endif
-                        @if($rc->status==='pending_approval')<form method="POST" action="{{ route('logistics.warehouse-rate-cards.approve', $rc) }}" style="display:inline;" onsubmit="return confirm('Approve?')">@csrf<button class="btn btn-success btn-sm"><i class="fas fa-check"></i></button></form>@endif
+                        @if(\App\Services\PermissionService::can(auth()->user(), 'logistics.wh-charge-recon.run'))
+                                @if($rc->status==='pending_approval')<form method="POST" action="{{ route('logistics.warehouse-rate-cards.approve', $rc) }}" style="display:inline;" onsubmit="return confirm('Approve?')">@csrf<button class="btn btn-success btn-sm"><i class="fas fa-check"></i></button></form>@endif
+                        @endif
                     </td>
                 </tr>
                 @empty
