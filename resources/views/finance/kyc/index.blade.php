@@ -45,7 +45,7 @@
                     </div>
                 </div>
             </div>
-            @if(\App\Services\PermissionService::can(auth()->user(), 'kyc.approve'))
+            @if(\App\Services\PermissionService::can(auth()->user(), 'finance.kyc.approve'))
                 {{-- Approval Form --}}
                 <form method="POST" action="{{ route('finance.kyc.approve', $vendor) }}" style="display:flex;gap:.5rem;align-items:flex-end;margin-top:.75rem;padding-top:.75rem;border-top:1px dashed #e2e8f0;">
                     @csrf

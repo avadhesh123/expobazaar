@@ -39,7 +39,7 @@ $isFullyPaid = $balanceDue <= 0.01 && $totalPaid> 0;
                 </div>
 
                 <div>
-                    @if(\App\Services\PermissionService::can(auth()->user(), 'payout.process'))
+                    @if(\App\Services\PermissionService::can(auth()->user(), 'finance.payout.process'))
                     <a href="{{ route('finance.payouts.show', $payout) }}?recalculate=1" class="btn btn-outline btn-sm" onclick="return confirm('Recalculate with latest shipped data?')">
                         <i class="fas fa-sync"></i> Recalculate Live
                     </a>
@@ -134,7 +134,7 @@ $isFullyPaid = $balanceDue <= 0.01 && $totalPaid> 0;
                         <input type="text" name="remarks" placeholder="e.g. Tranche 1, partial payment..."
                             style="width:100%;padding:.4rem .5rem;border:1.5px solid #bbf7d0;border-radius:6px;font-size:.82rem;">
                     </div>
-                    @if(\App\Services\PermissionService::can(auth()->user(), 'payout.process'))
+                    @if(\App\Services\PermissionService::can(auth()->user(), 'finance.payout.process'))
                     <button type="submit" class="btn btn-primary btn-sm" style="padding:.45rem .8rem;"
                         onclick="return confirm('Record this payment?')">
                         <i class="fas fa-save" style="margin-right:.2rem;"></i> Save Payment
@@ -451,7 +451,7 @@ $isFullyPaid = $balanceDue <= 0.01 && $totalPaid> 0;
                             <input type="text" name="remarks" placeholder="Optional notes..."
                                 style="width:100%;padding:.4rem .5rem;border:1.5px solid #fde68a;border-radius:6px;font-size:.82rem;">
                         </div>
-                        @if(\App\Services\PermissionService::can(auth()->user(), 'payout.process'))
+                        @if(\App\Services\PermissionService::can(auth()->user(), 'finance.payout.process'))
                         <button type="submit" class="btn btn-primary btn-sm" style="padding:.45rem .8rem;"
                             onclick="return confirm('Save this warehouse adjustment?')">
                             <i class="fas fa-save" style="margin-right:.2rem;"></i> Save

@@ -55,7 +55,7 @@
                         @endforeach
                     </div>
                 </div>
-                @if(\App\Services\PermissionService::can(auth()->user(), 'sales-channel.create'))
+                @if(\App\Services\PermissionService::can(auth()->user(), 'admin.sales-channel.create'))
                 <button type="submit" class="btn btn-primary"><i class="fas fa-save" style="margin-right:.3rem;"></i> Add Channel</button>
                 @endif
             </form>
@@ -106,7 +106,7 @@
                         <td>@foreach($ch->company_codes??[] as $c)<span style="display:inline-block;padding:.1rem .3rem;background:#f1f5f9;border-radius:3px;font-size:.65rem;font-weight:600;margin:.05rem;">{{ $c }}</span>@endforeach</td>
                         <td><span class="badge {{ $ch->is_active?'badge-success':'badge-gray' }}">{{ $ch->is_active?'Active':'Inactive' }}</span></td>
                         <td>
-                            @if(\App\Services\PermissionService::can(auth()->user(), 'sales-channel.edit'))
+                            @if(\App\Services\PermissionService::can(auth()->user(), 'admin.sales-channel.edit'))
                             <button type="button" class="btn btn-outline btn-sm" onclick="editChannel({{ $ch->id }})" title="Edit"><i class="fas fa-edit"></i></button>
                             @else
                             <span style="font-size:.7rem;color:#94a3b8;">View Only</span>

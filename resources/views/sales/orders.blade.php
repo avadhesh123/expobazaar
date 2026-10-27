@@ -138,7 +138,7 @@
                     </td>
                     <td>
                         <a href="{{ route('sales.orders.show', $o) }}" class="btn btn-outline btn-sm"><i class="fas fa-eye"></i></a>
-                       @if(\App\Services\PermissionService::can(auth()->user(), 'order-management.update'))
+                       @if(\App\Services\PermissionService::can(auth()->user(), 'sales.order-management.update'))
                                 {{-- Cancel Button - Only for open or label_created --}}
                                 @if(in_array($o->status, ['open', 'label_created', 'pending']))
                                 <button onclick="cancelOrder('{{ $o->id }}', '{{ $o->order_number }}')"

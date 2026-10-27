@@ -67,7 +67,7 @@
             @csrf
             <input type="file" name="csv_file" accept=".csv" required
                 style="font-size:.78rem;">
-            @if(\App\Services\PermissionService::can(auth()->user(), 'order-management.update'))    
+            @if(\App\Services\PermissionService::can(auth()->user(), 'sales.order-management.update'))    
                 <button type="submit" class="btn btn-primary btn-sm"
                     onclick="return confirm('Upload and update order data?')">
                     <i class="fas fa-upload"></i> Upload CSV

@@ -83,7 +83,7 @@
         </table>
     </div>
 </div>
-@if(\App\Services\PermissionService::can(auth()->user(), 'order-management.update'))
+@if(\App\Services\PermissionService::can(auth()->user(), 'sales.order-management.update'))
     {{-- Actions --}}
     <div class="card">
         <div class="card-header"><h3><i class="fas fa-cogs" style="margin-right:.5rem;color:#64748b;"></i> Actions</h3></div>

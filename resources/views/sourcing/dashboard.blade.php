@@ -36,7 +36,7 @@
     {{-- Vendor Onboarding Status --}}
     <div class="card">
         <div class="card-header"><h3><i class="fas fa-user-plus" style="margin-right:.5rem;color:#e8a838;"></i> Vendor Onboarding</h3>
-        @if(\App\Services\PermissionService::can(auth()->user(), 'vendor.create '))                            
+        @if(\App\Services\PermissionService::can(auth()->user(), 'sourcing.vendor.create '))                            
         <a href="{{ route('sourcing.vendors.create') }}" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> New Vendor</a>
        @endif
     </div>

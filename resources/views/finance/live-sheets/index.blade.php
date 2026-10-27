@@ -79,7 +79,7 @@
                     </td>
                     <td><span class="badge {{ ['draft'=>'badge-gray','submitted'=>'badge-warning','locked'=>'badge-success'][$ls->status] ?? 'badge-gray' }}">{{ ucfirst($ls->status) }}</span></td>
                     <td>
-                        @if(\App\Services\PermissionService::can(auth()->user(), 'live-sheet.sap'))
+                        @if(\App\Services\PermissionService::can(auth()->user(), 'finance.live-sheet.sap'))
                         <a href="{{ route('finance.live-sheets.show', $ls) }}" class="btn btn-primary btn-sm"><i class="fas fa-edit"></i> Edit SAP Codes</a>
                         @else
                         <span style="font-size:.78rem;color:#dc2626;">You do not have permission to edit SAP codes.</span>

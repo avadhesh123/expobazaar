@@ -56,7 +56,7 @@
                     <input type="date" name="custom_date" value="{{ old('custom_date', date('Y-m-d')) }}" style="max-width:200px;">
                 </div>
                 {{-- End of Date Input --}}
-                @if(\App\Services\PermissionService::can(auth()->user(), 'order-management.update'))
+                @if(\App\Services\PermissionService::can(auth()->user(), 'sales.order-management.update'))
                 <button type="submit" class="btn btn-primary" onclick="return confirm('Upload and process sales data?')"><i class="fas fa-upload" style="margin-right:.3rem;"></i> Upload & Process</button>
                 @else
                 <span style="font-size:.78rem;color:#dc2626;">You do not have permission to upload sales data.</span>
@@ -249,7 +249,7 @@
 
     <div style="display:flex;gap:.5rem;justify-content:flex-end;">
         <a href="{{ route('sales.orders') }}" class="btn btn-outline">Cancel</a>
-        @if(\App\Services\PermissionService::can(auth()->user(), 'order-management.update'))
+        @if(\App\Services\PermissionService::can(auth()->user(), 'sales.order-management.update'))
         <button type="submit" class="btn btn-primary" onclick="return validateSales()"><i class="fas fa-upload" style="margin-right:.3rem;"></i> Create Orders</button>
         @else
         <span style="font-size:.78rem;color:#dc2626;">You do not have permission to create orders.</span>

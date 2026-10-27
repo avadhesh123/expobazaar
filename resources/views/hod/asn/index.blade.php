@@ -129,7 +129,7 @@
                     </td>
 
                     <td>
-                      @if(\App\Services\PermissionService::can(auth()->user(), 'asn.approve'))
+                      @if(\App\Services\PermissionService::can(auth()->user(), 'hod.asn.approve'))
 
                         <div style="display:flex;gap:.25rem;flex-wrap:wrap;">
                             @if(in_array($asn->status, ['generated','locked']))

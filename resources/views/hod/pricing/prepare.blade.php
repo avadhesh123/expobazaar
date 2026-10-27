@@ -24,8 +24,12 @@
             <form method="POST" action="{{ route('hod.pricing.pricing-input-upload', $asn) }}" enctype="multipart/form-data" style="display:flex;gap:.6rem;align-items:flex-end;">
                 @csrf
                 <div><label style="font-size:.68rem;font-weight:600;color:#854d0e;">CSV / XLSX File *</label><input type="file" name="pricing_input_file" required accept=".csv,.xlsx,.txt" style="font-size:.78rem;"></div>
-                <button type="submit" class="btn btn-secondary btn-sm" onclick="return confirm('Upload and update Pricing values for all matching SKUs?')"><i class="fas fa-upload"></i> Upload & Update</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('lmUploadPanel').style.display='none'">Cancel</button>
+                    @if(\App\Services\PermissionService::can(auth()->user(), 'hod.asn.approve'))
+                    <button type="submit" class="btn btn-secondary btn-sm" onclick="return confirm('Upload and update Pricing values for all matching SKUs?')"><i class="fas fa-upload"></i> Upload & Update</button>
+                    @else
+                    <span style="font-size:.78rem;color:#dc2626;">You do not have permission to upload pricing.</span>
+                    @endif
+                    <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('lmUploadPanel').style.display='none'">Cancel</button>
             </form>
         </div>
     </div>
@@ -38,8 +42,13 @@
             <h3><i class="fas fa-dollar-sign" style="margin-right:.5rem;color:#e8a838;"></i> {{ $asn->asn_number }} — Pricing Sheet</h3>
             <div style="display:flex;gap:.4rem;">
                 <span style="font-size:.78rem;color:#64748b;">{{ $items->count() }} items · {{ $channels->count() }} channels</span>
-                <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Submit pricing for Cataloging ?')"><i class="fas fa-save"></i> Save Pricing</button>
-            </div>
+                    @if(\App\Services\PermissionService::can(auth()->user(), 'hod.asn.approve'))
+                    <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Submit pricing for Cataloging ?')"><i class="fas fa-save"></i> Save Pricing</button>
+                    @else
+                    <span style="font-size:.78rem;color:#dc2626;">You do not have permission to save pricing.</span>
+                    @endif
+            </div>           
+</div>
         </div>
         <div class="card-body" style="padding:0;overflow-x:auto;">
             <table class="data-table" style="margin:0;font-size:.75rem;">
@@ -186,7 +195,11 @@
         </div>
         <div style="padding:1rem 1.4rem;border-top:1px solid #e8ecf1;display:flex;justify-content:space-between;align-items:center;">
             <span style="font-size:.72rem;color:#64748b;">{{ $items->count() }} products × {{ $channels->count() }} channels = {{ $items->count() * $channels->count() }} price points</span>
+            @if(\App\Services\PermissionService::can(auth()->user(), 'hod.asn.approve'))
             <button type="submit" class="btn btn-primary" onclick="return confirm('Submit pricing for Finance review?')"><i class="fas fa-save" style="margin-right:.3rem;"></i> Save Pricing</button>
+            @else
+            <span style="font-size:.78rem;color:#dc2626;">You do not have permission to save pricing.</span>
+            @endif
         </div>
     </div>
 </form>

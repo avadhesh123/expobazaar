@@ -45,7 +45,7 @@
 @endif
 
 {{-- Selection Form --}}
- @if(\App\Services\PermissionService::can(auth()->user(), ' live-sheet.update')) 
+ @if(\App\Services\PermissionService::can(auth()->user(), ' sourcing.live-sheet.update')) 
     @if(in_array($offerSheet->status, ['submitted', 'under_review']))
     <form method="POST" action="{{ route('sourcing.offer-sheets.select', $offerSheet) }}" id="selectionForm">
         @csrf

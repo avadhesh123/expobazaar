@@ -155,7 +155,7 @@ $currency = $activeCurrencySymbol;
                         <input type="date" name="shipped_date" class="form-control" value="{{ now()->format('Y-m-d') }}">
                     </div>
                 </div>
-                @if(\App\Services\PermissionService::can(auth()->user(), 'order-management.update'))
+                @if(\App\Services\PermissionService::can(auth()->user(), 'sales.order-management.update'))
                 <button type="submit" class="btn btn-primary btn-sm" style="margin-top:1rem;">
                     <i class="fas fa-plus"></i> Add Tracking
                 </button>
