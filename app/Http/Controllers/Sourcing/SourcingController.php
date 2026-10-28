@@ -1118,7 +1118,7 @@ class SourcingController extends Controller
             $sheet->setCellValue([9, $row], $d['hsn_hts_code'] ?? $product->hsn_code ?? '');         // HSN/HTS
             $sheet->setCellValue([10, $row], $d['duty_percent'] ?? '');                              // Duty %
             $sheet->setCellValue([11, $row], $item->quantity ?? 0);                                  // Qty
-            $sheet->setCellValue([12, $row], $d['vendor_fob'] ?? $item->unit_price ?? '');           // Vendor FOB
+            $sheet->setCellValue([12, $row], $d['final_fob'] ?? $item->unit_price ?? '');           // Vendor FOB
             $sheet->setCellValue([13, $row], $d['vendor_wsp'] ?? $d['wsp'] ?? '');                   // Vendor WSP
             $sheet->setCellValue([14, $row], $item->total_price ?? 0);                               // Total Price
             $sheet->setCellValue([15, $row], $d['length'] ?? $product->length ?? '');                 // Length
