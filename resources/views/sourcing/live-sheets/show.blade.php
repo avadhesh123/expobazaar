@@ -9,7 +9,7 @@ $disabled = $liveSheet->is_locked ? 'disabled' : '';
 @endphp
 <div style="display:flex;gap:.5rem;margin-bottom:1.25rem;">
     <a href="{{ route('sourcing.live-sheets') }}" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> All Live Sheets</a>
-     @if(\App\Services\PermissionService::can(auth()->user(), 'sourcing.live-sheet.create')) 
+     @if(\App\Services\PermissionService::can(auth()->user(), 'sourcing.live-sheet.update')) 
         @if(($liveSheet->status === 'submitted' || $liveSheet->status === 'unlocked' || $liveSheet->status === 'draft') && !$liveSheet->is_locked)
             @if($liveSheet->canBeLocked() || $liveSheet->unlocked_by > 0)
                 <form method="POST" action="{{ route('sourcing.live-sheets.approve', $liveSheet) }}" style="display:inline;" onsubmit="return confirm('Approve and lock this live sheet?')">
@@ -453,8 +453,7 @@ shipping value = Qty Offered (Units/Sets) x vendor FOB --}}
                         <td style="text-align:center;font-family:monospace;">{{ $masterH ?: '—' }}</td>
                         <td style="text-align:center;font-family:monospace;">{{ $d['master_carton_weight'] ?? $d['master_weight_kg'] ?? '—' }}</td>
                         <td style="text-align:center;">{{ $item->quantity }}</td>
-                        <td style="font-family:monospace;">{{$activeCurrencySymbol}}{{ number_format($d['vendor_fob'] ?? $item->unit_price ?? 0 , 2) }}</td>
-                        {{-- EDITABLE: Target FOB --}}
+                        <td style="font-family:monospace;">{{$activeCurrencySymbol}}{{ number_format(floatval($d['vendor_fob'] ?? $item->unit_price ?? 0), 2) }}</td>                        {{-- EDITABLE: Target FOB --}}
                         <td style="background:#eff6ff;"><input {{$disabled }} type="number" step="0.01" name="items[{{ $idx }}][target_fob]" value="{{ $d['target_fob'] ?? '' }}" placeholder="0.00" style="width:70px;" class="edit-input"></td>
                         {{-- EDITABLE: Final Qty --}}
                         <td style="background:#eff6ff;"><input {{$disabled }} type="number" name="items[{{ $idx }}][final_qty]" value="{{ $d['final_qty'] ?? $item->quantity }}" min="1" style="width:60px;" class="edit-input"></td>

@@ -47,6 +47,14 @@
         <div class="kpi-label">Available</div>
         <div class="kpi-value" style="color:#0d9488;">{{ number_format($stats['available_qty']) }}</div>
     </div>
+        @php
+        $overallSoldPct = $stats['grn_good'] > 0 ? round(($stats['total_sold'] / $stats['grn_good']) * 100, 1) : 0;
+    @endphp
+    <div class="kpi-card" style="border-left:3px solid {{ $overallSoldPct >= 75 ? '#16a34a' : ($overallSoldPct >= 40 ? '#e8a838' : '#dc2626') }};">
+        <div class="kpi-label">Sold Out %</div>
+        <div class="kpi-value" style="color:{{ $overallSoldPct >= 75 ? '#16a34a' : ($overallSoldPct >= 40 ? '#e8a838' : '#dc2626') }};">{{ $overallSoldPct }}%</div>
+        <div style="font-size:.6rem;color:#94a3b8;">{{ number_format($stats['total_sold']) }} / {{ number_format($stats['grn_good']) }}</div>
+    </div>
     <div class="kpi-card" style="border-left:3px solid #94a3b8;">
         <div class="kpi-label">Reserved</div>
         <div class="kpi-value" style="color:#94a3b8;">{{ number_format($stats['reserved_qty']) }}</div>
@@ -110,6 +118,7 @@
                     <th style="text-align:center;">GRN Qty</th>
                     <th style="text-align:center;">Sold Qty</th>
                     <th style="text-align:center;">Available</th>
+                    <th style="text-align:center;">Sold %</th>
                     <th style="text-align:center;">Reserved</th>
                     <th>Ageing</th>
                 </tr>
@@ -131,6 +140,8 @@
 
                 $sold = $inv->grn_id > 0 ? intval($soldTotals[$pid] ?? 0) : 0;
                 $returned = intval($returnedTotals[$pid] ?? 0);
+                $goodReceived = $grn['good_received'] ?? 0;
+                $soldPct = $goodReceived > 0 ? round(($sold / $goodReceived) * 100, 1) : 0;
                 @endphp
                 <tr>
                     <td style="font-family:monospace;font-weight:600;font-size:.82rem;">{{ $inv->product->sku ?? '—' }}
@@ -155,6 +166,14 @@
                     </td>
                     <td style="text-align:center;font-weight:700;color:#e8a838;">{{ $sold }}</td>
                     <td style="text-align:center;font-weight:700;color:#16a34a;">{{ $available }}</td>
+                    <td style="text-align:center;">
+                        <div style="display:flex;align-items:center;gap:.3rem;justify-content:center;">
+                            <div style="width:40px;height:5px;background:#e2e8f0;border-radius:3px;overflow:hidden;">
+                                <div style="height:100%;width:{{ min(100, $soldPct) }}%;background:{{ $soldPct >= 75 ? '#16a34a' : ($soldPct >= 40 ? '#e8a838' : '#ef4444') }};border-radius:3px;"></div>
+                            </div>
+                            <span style="font-size:.72rem;font-weight:600;color:{{ $soldPct >= 75 ? '#16a34a' : ($soldPct >= 40 ? '#92400e' : '#dc2626') }};">{{ $soldPct }}%</span>
+                        </div>
+                    </td>
                     <td style="text-align:center;font-weight:600;color:{{ $inv->reserved_quantity > 0 ? '#e8a838' : '#94a3b8' }};">{{ $inv->reserved_quantity }}</td>
                     <td>
                         <span style="font-weight:700;font-size:.82rem;color:{{ $age > 90 ? '#dc2626' : ($age > 60 ? '#e8a838' : ($age > 30 ? '#1e40af' : '#16a34a')) }};">{{ $age }}d</span>

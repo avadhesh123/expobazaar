@@ -91,16 +91,10 @@
         </div> -->
         <form method="POST" action="{{ route('hod.dropship.update.inventory') }}" enctype="multipart/form-data">
             @csrf
-            <div style="display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-end;">
-                <!-- <div><label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Company *</label><select name="company_code" required style="padding:.4rem .5rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;">
-                        <option value="2000">2000</option>
-                        <option value="2100" selected>2100</option>
-                        <option value="2200">2200</option>
-                    </select></div> -->
-                <div><label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Warehouse *</label><select name="warehouse_id" required style="padding:.4rem .5rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;">@foreach($warehouses as $wh)<option value="{{ $wh->id }}">{{ $wh->name }}</option>@endforeach</select></div>
+            <div style="display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-end;">               
                 <div><label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Mode *</label><select name="update_mode" required style="padding:.4rem .5rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;">
-                        <option value="add">Add to Stock</option>
-                        <option value="set">Set Exact</option>
+                         <option value="set">Set Exact</option>
+                         <option value="add">Add to Stock</option>                       
                     </select></div>
                 <div style="flex:1;min-width:180px;"><label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Inventory File *</label><input type="file" name="inventory_file" required accept=".csv,.xlsx" style="font-size:.82rem;"></div>
                 @if(\App\Services\PermissionService::can(auth()->user(), 'hod.dropship.upload'))
@@ -133,41 +127,80 @@
 </div>
 @endif
 
+<div class="card" style="margin-bottom:1.25rem;">
+    <div class="card-body" style="padding:.75rem 1rem;">
+        <form method="GET" action="{{ route('hod.dropship') }}">
+            <div style="display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-end;">
+                <div style="flex:1;min-width:200px;">
+                    <label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Search</label>
+                    <input type="text" name="search" value="{{ request('search') }}" placeholder="SKU, product name, barcode..." style="width:100%;padding:.4rem .6rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;">
+                </div>
+                <div style="min-width:160px;">
+                    <label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Vendor</label>
+                    <select name="vendor_id" style="padding:.4rem .5rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;width:100%;">
+                        <option value="">All Vendors</option>
+                        @foreach($vendors as $v)
+                        <option value="{{ $v->id }}" {{ request('vendor_id') == $v->id ? 'selected' : '' }}>{{ $v->company_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div style="min-width:120px;">
+                    <label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Stock</label>
+                    <select name="stock" style="padding:.4rem .5rem;border:1px solid #d1d5db;border-radius:8px;font-size:.82rem;width:100%;">
+                        <option value="">All</option>
+                        <option value="in_stock" {{ request('stock') == 'in_stock' ? 'selected' : '' }}>In Stock</option>
+                        <option value="out_of_stock" {{ request('stock') == 'out_of_stock' ? 'selected' : '' }}>Out of Stock</option>
+                    </select>
+                </div>
+                <div style="display:flex;gap:.4rem;">
+                    <button type="submit" class="btn btn-primary btn-sm" style="padding:.4rem .8rem;"><i class="fas fa-filter" style="margin-right:.3rem;"></i> Filter</button>
+                    <a href="{{ route('hod.dropship') }}" class="btn btn-outline btn-sm" style="padding:.4rem .6rem;" title="Clear filters"><i class="fas fa-times"></i></a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div class="card">
     <div class="card-header">
         <h3><i class="fas fa-list" style="margin-right:.5rem;color:#1e3a5f;"></i> Dropship Products</h3>
         <div style="display:flex;gap:.4rem;align-items:center;">
             <span style="font-size:.78rem;color:#64748b;">{{ $products->total() }} products</span>
-            <a href="{{ route('hod.dropship.download.products') }}" class="btn btn-outline btn-sm"><i class="fas fa-download"></i> Products CSV</a>
-            <a href="{{ route('hod.dropship.download.inventory') }}" class="btn btn-outline btn-sm" style="border-color:#16a34a;color:#16a34a;"><i class="fas fa-download"></i> Inventory CSV</a>
+            <a href="{{ route('hod.dropship.download.products') }}" class="btn btn-outline btn-sm"><i class="fas fa-download"></i> Products Excel</a>
+            <a href="{{ route('hod.dropship.download.inventory') }}" class="btn btn-outline btn-sm" style="border-color:#16a34a;color:#16a34a;"><i class="fas fa-download"></i> Inventory Excel</a>
         </div>
     </div>
     <div class="card-body" style="padding:0;overflow-x:auto;">
         <table class="data-table" style="font-size:.78rem;">
             <thead>
                 <tr style="background:#f0f4f8;">
+                    <th>#</th>
                     <th>SKU</th>
+                    <th>SAP Code</th>
                     <th>Product Name</th>
                     <th>Vendor</th>
-                    <th>Dimensions</th>
-                    <th>Company</th>
+                    <th>EB Price</th>
+                    <th>Vendor Price</th> 
+                    <th>Dimensions</th>                    
                     <th>Created</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($products as $p)
                 <tr>
+                    <td style="color:#94a3b8;font-size:.72rem;">{{ $products->firstItem() + $loop->index }}</td>
                     <td style="font-family:monospace;font-weight:700;">{{ $p->sku }}</td>
-                    <td>{{ Str::limit($p->name, 35) }}</td>
+                    <td>{{ $p->sap_code ?? '—' }}</td>
+                    <td title="{{ $p->name }}">{{ Str::limit($p->name, 55) }}</td>
                     <td style="font-size:.72rem;">{{ $p->vendor->company_name ?? '—' }}</td>
-                    <!-- <td style="text-align:right;font-family:monospace;">{{ match($p->currency) { 'INR'=>'₹','EUR'=>'€',default=>'$' } }}{{ number_format(floatval($p->fob_price ?? 0), 2) }}</td> -->
+                    <td style="text-align:center;font-family:monospace;">{{ match($p->currency) { 'INR'=>'₹','EUR'=>'€','GBP'=>'£',default=>'$' } }}{{ number_format(floatval($p->eb_wsp ?? 0), 2) }}</td>
+                    <td style="text-align:center;font-family:monospace;">{{ match($p->currency) { 'INR'=>'₹','EUR'=>'€','GBP'=>'£',default=>'$' } }}{{ number_format(floatval($p->vendor_wsp ?? 0), 2) }}</td>
                     <td style="font-size:.68rem;color:#64748b;">{{ $p->length }}×{{ $p->width }}×{{ $p->height }} · {{ $p->weight }}kg</td>
-                    <td>{{ $p->company_code }}</td>
                     <td style="font-size:.72rem;">{{ $p->created_at?->format('d M Y') }}</td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="8" style="text-align:center;padding:2rem;color:#94a3b8;">No dropship products. Upload a CSV to get started.</td>
+                    <td colspan="9" style="text-align:center;padding:2rem;color:#94a3b8;">No dropship products found.</td>
                 </tr>
                 @endforelse
             </tbody>

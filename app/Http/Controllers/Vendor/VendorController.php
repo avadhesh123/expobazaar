@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Vendor;
 
 use App\Http\Controllers\Controller;
 use App\Models\{Vendor, Consignment, VendorPayout, Chargeback, VendorMonthlyCharge, VendorDocument, Category, LiveSheet, OfferSheet, OfferSheetItem, Order, WarehouseCharge, Product, SalesChannel, OrderItem};
-use App\Services\{DashboardService, VendorService, SourcingService};
+use App\Services\{DashboardService, VendorService, SourcingService, VendorSalesService};
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
@@ -24,7 +24,6 @@ class VendorController extends Controller
 
     public function dashboard(Request $request)
     {
-        // phpinfo();
         $vendor = auth()->user()->vendor;
         if (!$vendor) {
             return redirect()->route('vendor.kyc');
@@ -33,26 +32,10 @@ class VendorController extends Controller
         $activeCompany = session('active_company');
         $data = $this->dashboardService->getVendorDashboard($vendor->id);
 
-        // Total sales based on shipped_qty × vendor WSP
-        $totalSales = OrderItem::withoutGlobalScopes()
-            ->where('vendor_id', $vendor->id)
-            ->where('shipped_qty', '>', 0)
-            ->whereHas('order', fn ($q) => $q->withoutGlobalScopes()
-                ->where('company_code', $activeCompany)
-                ->whereIn('status', ['shipped', 'delivered']))
-            ->get()
-            ->sum(function ($item) {
-                $wsp = floatval($item->product?->vendor_wsp ?? $item->product?->fob_price ?? $item->unit_price ?? 0);
-                return round($wsp * intval($item->shipped_qty), 2);
-            });
-
-        $totalShippedQty = OrderItem::withoutGlobalScopes()
-            ->where('vendor_id', $vendor->id)
-            ->where('shipped_qty', '>', 0)
-            ->whereHas('order', fn ($q) => $q->withoutGlobalScopes()
-                ->where('company_code', $activeCompany)
-                ->whereIn('status', ['shipped', 'delivered']))
-            ->sum('shipped_qty');
+        // Total sales using FIFO WSP from VendorSalesService (consistent with salesReport)
+        $salesData = VendorSalesService::getVendorSales($vendor->id, $activeCompany);
+        $totalSales = $salesData['total_sales'];
+        $totalShippedQty = $salesData['total_shipped_qty'];
 
         // ── Pending payout calculation (gross sales - warehouse charges - chargebacks) ──
         $netPayout = 0;
@@ -88,17 +71,17 @@ class VendorController extends Controller
             //     ->get();
 
             $warehouseCharges = \App\Models\VendorMonthlyCharge::withoutGlobalScopes()
-                            ->where('vendor_id', $payout->vendor_id)
-                            ->where('company_code', $payout->company_code)
-                            ->where('charge_month', $payout->payout_month)
-                            ->where('charge_year', $payout->payout_year)
-                            ->where('status', 'approved')
-                             ->where(function ($q) {
-                                 $q->where('charge_status', 'active')
-                                   ->orWhereNull('charge_status');
-                             })
-                            ->with('warehouse')
-                            ->get();
+                ->where('vendor_id', $payout->vendor_id)
+                ->where('company_code', $payout->company_code)
+                ->where('charge_month', $payout->payout_month)
+                ->where('charge_year', $payout->payout_year)
+                ->where('status', 'approved')
+                ->where(function ($q) {
+                    $q->where('charge_status', 'active')
+                        ->orWhereNull('charge_status');
+                })
+                ->with('warehouse')
+                ->get();
 
             $chargebacks = Chargeback::withoutGlobalScopes()
                 ->where('vendor_id', $payout->vendor_id)
@@ -115,8 +98,7 @@ class VendorController extends Controller
 
             $totalChargebacks = $chargebacks->sum('amount');
             $netPayout += round($totalPayout - $totalWhCharges - $totalChargebacks, 2);
-            $finalPayout += $payout->net_payout ;//- $totalWhCharges - $totalChargebacks;
-            //echo  "Total Payout: $totalPayout,finalPayout: $finalPayout, Warehouse Charges: $totalWhCharges, Chargebacks: $totalChargebacks\n";
+            $finalPayout += $payout->net_payout; //- $totalWhCharges - $totalChargebacks;
 
         }
 
@@ -131,10 +113,10 @@ class VendorController extends Controller
             ->whereHas(
                 'order',
                 fn ($q) => $q->withoutGlobalScopes()
-                ->where('company_code', $activeCompany)
-                ->whereIn('status', ['shipped', 'delivered'])
-                ->when($dateFrom, fn ($q, $v) => $q->where('order_date', '>=', $v))
-                ->when($dateTo, fn ($q, $v) => $q->where('order_date', '<=', $v))
+                    ->where('company_code', $activeCompany)
+                    ->whereIn('status', ['shipped', 'delivered'])
+                    ->when($dateFrom, fn ($q, $v) => $q->where('order_date', '>=', $v))
+                    ->when($dateTo, fn ($q, $v) => $q->where('order_date', '<=', $v))
             )
             ->select(
                 'product_id',
@@ -171,10 +153,10 @@ class VendorController extends Controller
             ->whereHas(
                 'order',
                 fn ($q) => $q->withoutGlobalScopes()
-                ->where('company_code', $activeCompany)
-                ->whereIn('status', ['shipped', 'delivered'])
-                ->when($dateFrom, fn ($q, $v) => $q->where('order_date', '>=', $v))
-                ->when($dateTo, fn ($q, $v) => $q->where('order_date', '<=', $v))
+                    ->where('company_code', $activeCompany)
+                    ->whereIn('status', ['shipped', 'delivered'])
+                    ->when($dateFrom, fn ($q, $v) => $q->where('order_date', '>=', $v))
+                    ->when($dateTo, fn ($q, $v) => $q->where('order_date', '<=', $v))
             )
             ->select(
                 'product_id',
@@ -226,93 +208,22 @@ class VendorController extends Controller
             ->whereNotIn('status', ['delivered', 'cancelled'])
             ->with('liveSheet')->latest()->take(5)->get();
 
-        //  print_r($data['recent_orders']->toArray());exit;
-        // Deduct prior sold using shipped_qty
-        $priorSold = \App\Models\OrderItem::withoutGlobalScopes()
-            ->where('vendor_id', $vendor->id)
-            ->where('shipped_qty', '>', 0)
-            ->whereHas('order', fn ($q) => $q->withoutGlobalScopes()
-                ->where('company_code', $activeCompany)
-                ->whereIn('status', ['shipped', 'delivered']))
-            ->select('product_id', \DB::raw('SUM(shipped_qty) as shipped'))
-            ->groupBy('product_id')
-            ->pluck('shipped', 'product_id');
-
-        foreach ($priorSold as $pid => $soldQty) {
-            if (!isset($fifoQueue[$pid])) {
-                continue;
-            }
-            $remaining = intval($soldQty);
-            foreach ($fifoQueue[$pid] as &$batch) {
-                if ($remaining <= 0) {
-                    break;
-                }
-                $deduct = min($remaining, $batch['remaining_qty']);
-                $batch['remaining_qty'] -= $deduct;
-                $remaining -= $deduct;
-            }
-            unset($batch);
-        }
-
-        // Build line items per order
+        // Build recent order line items from VendorSalesService (consistent FIFO WSP)
         $orderLineItems = [];
+        $allOrderLineItems = $salesData['order_line_items'] ?? [];
         foreach ($data['recent_orders'] as $order) {
-            $orderTotal = 0;
-            $orderShippedQty = 0;
-            foreach ($order->items as $item) {
-                $product = $item->product;
-                if (!$product) {
-                    continue;
-                }
-                $pid = $product->id;
-                $shippedQty = intval($item->shipped_qty);
-                if ($shippedQty <= 0) {
-                    continue;
-                }
-
-                $qtyToAllocate = $shippedQty;
-                $itemSale = 0;
-                $itemComm = 0;
-
-                if (isset($fifoQueue[$pid])) {
-                    foreach ($fifoQueue[$pid] as &$batch) {
-                        if ($qtyToAllocate <= 0) {
-                            break;
-                        }
-                        if ($batch['remaining_qty'] <= 0) {
-                            continue;
-                        }
-                        $allocate = min($qtyToAllocate, $batch['remaining_qty']);
-                        $batchSale = round($batch['vendor_wsp'] * $allocate, 2);
-                        $itemSale += $batchSale;
-                        $itemComm += round(($batch['commission'] / 100) * $batchSale, 2);
-                        $batch['remaining_qty'] -= $allocate;
-                        $qtyToAllocate -= $allocate;
-                    }
-                    unset($batch);
-                }
-
-                if ($qtyToAllocate > 0) {
-                    $fallbackWsp = floatval($product->vendor_wsp ?? $product->fob_price ?? 0);
-                    $itemSale += round($fallbackWsp * $qtyToAllocate, 2);
-                }
-
-                $orderTotal += $itemSale;
-                $orderShippedQty += $shippedQty;
+            if (isset($allOrderLineItems[$order->id])) {
+                $orderLineItems[$order->id] = $allOrderLineItems[$order->id];
+            } else {
+                $orderLineItems[$order->id] = ['sale_amount' => 0, 'shipped_qty' => 0];
             }
-            $orderLineItems[$order->id] = [
-                'sale_amount'  => round($orderTotal, 2),
-                'shipped_qty'  => $orderShippedQty,
-            ];
         }
-
-        $allocationService = new \App\Services\OrderAllocationService();
-        $runningTotal = $allocationService->getVendorRunningTotal($vendor->id, $activeCompany);
-
 
         return view('vendor.dashboard', compact(
             'data',
             'vendor',
+            'totalSales',
+            'totalShippedQty',
             'orderLineItems',
             'bestSelling',
             'grandTotal',
@@ -321,7 +232,7 @@ class VendorController extends Controller
             'topSkuPct',
             'dateFrom',
             'dateTo',
-            'runningTotal'
+            'runningTotal',
         ));
     }
 
@@ -345,19 +256,26 @@ class VendorController extends Controller
         //         ->groupBy('date')->orderBy('date')
         //         ->get();
 
+
+
         $sales = Order::withoutGlobalScopes()
-                ->where('company_code', $activeCompany)
-                ->whereIn('status', ['shipped', 'delivered'])
-                ->whereBetween('order_date', [$dateFrom, $dateTo])
-                ->whereHas('items', fn ($q) => $q->where('vendor_id', $vendor->id)->where('shipped_qty', '>', 0))
-                ->selectRaw("
-                    DATE_FORMAT(order_date, '%Y-%m') as month,
-                    SUM(total_amount) as total,
-                    COUNT(*) as orders
-                ")
-                ->groupBy('month')
-                ->orderBy('month')
-                ->get();
+            ->where('company_code', $activeCompany)
+            ->whereIn('status', ['shipped', 'delivered'])
+            ->whereBetween('order_date', [$dateFrom, $dateTo])
+            ->whereHas('items', fn ($q) => $q->where('vendor_id', $vendor->id)->where('shipped_qty', '>', 0))
+            ->with(['items' => fn ($q) => $q->where('vendor_id', $vendor->id)->where('shipped_qty', '>', 0)])
+            ->get()
+            ->groupBy(fn ($order) => $order->order_date->format('Y-m'))
+            ->map(fn ($orders, $month) => [
+                'month'  => $month,
+                'total'  => $orders->sum(
+                    fn ($order) =>
+                    $order->items->sum(fn ($item) => round($item->unit_price * $item->shipped_qty, 2))
+                ),
+                'orders' => $orders->count(),
+            ])
+            ->sortKeys()
+            ->values();
 
         // Optional: format labels as "Jan 2026"
         $labels = $sales->pluck('month')->map(function ($m) {
@@ -365,11 +283,11 @@ class VendorController extends Controller
         });
 
         return response()->json([
-                //'labels' => $sales->pluck('date'),
-                'labels' => $labels,
-                'totals' => $sales->pluck('total'),
-                'orders' => $sales->pluck('orders'),
-            ]);
+            //'labels' => $sales->pluck('date'),
+            'labels' => $labels,
+            'totals' => $sales->pluck('total'),
+            'orders' => $sales->pluck('orders'),
+        ]);
     }
 
     // =====================================================================
@@ -571,14 +489,12 @@ class VendorController extends Controller
         $activeCompany = session('active_company');
         $vendor = auth()->user()->vendor;
         $file = $request->file('offer_file');
-
         $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
         $originalName = preg_replace('/[^A-Za-z0-9_\-]/', '_', $originalName);
         $originalName = preg_replace('/_+/', '_', trim($originalName, '_'));
         $ext = $file->getClientOriginalExtension();
         $fileName = $originalName . '_' . date('Y-m-d_His') . '.' . $ext;
         $storedPath = $file->storeAs('offer-sheets/' . $vendor->id, $fileName, FileStorage::disk());
-
 
         $products = $this->parseOfferSheetExcel($file->getRealPath());
 
@@ -603,7 +519,7 @@ class VendorController extends Controller
                 $errors[] = "SKU '{$sku}' is duplicated in rows: " . implode(', ', $rows);
             }
             return back()->with('error', 'Duplicate Style Codes found. Please fix and re-upload.')
-                         ->with('upload_errors', $errors);
+                ->with('upload_errors', $errors);
         }
 
         // ── Step 1: Validate ALL rows first before creating anything ──
@@ -668,7 +584,7 @@ class VendorController extends Controller
                 'status'             => 'submitted',
                 'total_products'     => count($validatedItems),
                 'selected_products'  => 0,
-                 'uploaded_file'      => $storedPath,
+                'uploaded_file'      => $storedPath,
             ]);
 
             foreach ($validatedItems as $p) {
@@ -695,16 +611,16 @@ class VendorController extends Controller
 
                 // Find or create product
                 $product = Product::withoutGlobalScopes()
-                ->where('company_code', $activeCompany) //Implemented on 15-09-2026 at 7:20 after confirmation from Dhananjay
-                ->where('sku', $vendorSku)
-                ->where('vendor_id', $vendor->id)->first();
+                    ->where('company_code', $activeCompany) //Implemented on 15-09-2026 at 7:20 after confirmation from Dhananjay
+                    ->where('sku', $vendorSku)
+                    ->where('vendor_id', $vendor->id)->first();
                 if (!$product) {
                     $productData = [
                         'sku'          => $vendorSku,
                         'category_id'  => $categoryId,
                         'vendor_id'    => $vendor->id,
                         'name'         => $p['product_name'],
-                        'company_code' => $activeCompany ,
+                        'company_code' => $activeCompany,
                         'length'       => $p['length'] ?? null,
                         'width'        => $p['width'] ?? null,
                         'height'       => $p['height'] ?? null,
@@ -743,7 +659,7 @@ class VendorController extends Controller
                     'vendor_price'    => $p['vendor_fob'] ?? 0,
                     'currency'        => $activeCurrencySymbol ?? 'USD',
                     'thumbnail'       => $thumbnail,
-                    'product_details' => [
+                    'product_details' => OfferSheetItem::mergeWithDefaults([
                         'sno'           => $p['sno'] ?? null,
                         'barcode'       => $barcode ?? null,
                         'length'        => $p['length'] ?? null,
@@ -756,13 +672,13 @@ class VendorController extends Controller
                         'category'      => $p['category'] ?? null,
                         'sub_category'  => $p['sub_category'] ?? null,
                         'comments'      => $p['comments'] ?? null,
-                    ],
+                        'vendor_fob'    => $p['vendor_fob'] ?? 0,
+                    ]),
                     'is_selected' => false,
                 ]);
             }
 
             \DB::commit();
-
 
             $msg = "Offer sheet uploaded with " . count($validatedItems) . " products.";
             if (!empty($errors)) {
@@ -777,8 +693,6 @@ class VendorController extends Controller
 
             return redirect()->route('vendor.offer-sheets.show', $offerSheet)
                 ->with('success', $msg);
-
-
         } catch (\Exception $e) {
             \DB::rollBack();
             \Log::error('Offer sheet creation failed: ' . $e->getMessage());
@@ -881,7 +795,6 @@ class VendorController extends Controller
                     'comments'     => $sheet->getCell(($colMap['comments'] ?? 'O') . $rowIdx)->getValue(),
                 ];
             }
-            // print_r($products);exit;
             \Log::channel('daily')->info('Products CSV upload data', ['count' => count($products)]);
         } catch (\Exception $e) {
             \Log::error('Offer sheet parse error: ' . $e->getMessage());
@@ -1324,10 +1237,6 @@ class VendorController extends Controller
                 $q->where('company_code', $activeCompany);
             })
             ->with('liveSheet', 'shipments')->latest()->paginate(20);
-        //             echo '<pre>';
-        //             print_r( $consignments->toArray() );
-        // echo '</pre>';
-
         return view('vendor.consignments.index', compact('consignments', 'vendor'));
     }
 
@@ -1617,7 +1526,12 @@ class VendorController extends Controller
                 '2400' => 'GB',
                 default => 'IN',
             };
-
+            $totalValue =  $items->sum(function ($item) {
+                $d = $item->product_details ?? [];
+                $finalQty = floatval($d['final_qty'] ?? $item->quantity ?? 0);
+                $finalFob = floatval($d['final_fob'] ?? $d['vendor_fob'] ?? $item->unit_price ?? 0);
+                return round($finalQty * $finalFob, 2);
+            });
             $consignment = Consignment::create([
                 'consignment_number'   => Consignment::generateNumber($liveSheet->company_code, $country),
                 'vendor_id'            => $vendor->id,
@@ -1628,7 +1542,7 @@ class VendorController extends Controller
                 'status'               => 'created',
                 'total_items'          => $items->sum('quantity'),
                 'total_cbm'            => $items->sum('total_cbm'),
-                'total_value'          => $items->sum('unit_price'), // $items->sum('total_price'),
+                'total_value'          => $totalValue,//$items->sum('unit_price'), // $items->sum('total_price'),
                 'ex_factory_date'      => $liveSheet->ex_factory_date,
                 'final_inspection_date' => $liveSheet->final_inspection_date,
                 'created_by'           => auth()->id(),
@@ -2364,7 +2278,6 @@ class VendorController extends Controller
             }
             unset($batch);
         }
-        //print_r($fifoQueue);exit;
         // Build line items per order
         $orderLineItems = [];
         foreach ($orders as $order) {
@@ -2399,7 +2312,6 @@ class VendorController extends Controller
                         $itemComm += round(($batch['commission'] / 100) * $batchSale, 2);
                         $batch['remaining_qty'] -= $allocate;
                         $qtyToAllocate -= $allocate;
-
                     }
                     unset($batch);
                 }
@@ -2727,11 +2639,6 @@ class VendorController extends Controller
                 ];
             }
         }
-        // echo '<pre>';
-        // print_r($fifoQueue);
-        // print_r($vendorLiveSheets->toArray());
-        // echo '</pre>';
-        // exit;
         // Now we have a FIFO queue of batches with both WSP and commission percentage for each
         $priorSold = \App\Models\OrderItem::where('vendor_id', $vendor->id)
             ->select('product_id', \DB::raw('SUM(quantity) as sold'))
@@ -2822,9 +2729,6 @@ class VendorController extends Controller
                 ]);
             }
         }
-        // exit;
-        //print_r($lineItems->toArray());exit;
-
         $orders = Order::whereHas('items', fn ($q) => $q->where('vendor_id', $vendor->id))
             ->with('salesChannel', 'items')
             ->when($activeCompany, fn ($q) => $q->whereHas('salesChannel', fn ($sq) => $sq->where('company_code', $activeCompany)))
@@ -2984,16 +2888,32 @@ class VendorController extends Controller
         $activeCompany = session('active_company');
         $vendor = $user->vendor;
 
+
+
         $inventory = \App\Models\Inventory::with([
-                'product' => fn ($q) => $q->withoutGlobalScopes(),
-                'warehouse',
-                'grn'
-            ])
+            'product' => fn ($q) => $q->withoutGlobalScopes(),
+            'warehouse',
+            'grn',
+        ])
             ->whereHas('product', fn ($q) => $q->withoutGlobalScopes()->where('vendor_id', $vendor->id))
             ->where('company_code', $activeCompany)
             ->when($request->warehouse_id, fn ($q, $v) => $q->where('warehouse_id', $v))
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $search = $request->search;
+
+                $q->whereHas('product', function ($p) use ($search) {
+                    $p->withoutGlobalScopes()
+                        ->where(function ($p) use ($search) {
+                            $p->where('name', 'like', "%{$search}%")
+                                ->orWhere('sku', 'like', "%{$search}%");
+                        });
+                });
+            })
             ->latest('received_date')
-            ->paginate(30);
+            ->paginate(30)
+            ->withQueryString();
+
+
 
         // Get GRN totals per product (total ever received)
 
@@ -3001,7 +2921,7 @@ class VendorController extends Controller
             ->join('grn', 'grn_items.grn_id', '=', 'grn.id')
             ->join('products', function ($j) use ($vendor) {
                 $j->on('grn_items.product_id', '=', 'products.id')
-                  ->where('products.vendor_id', $vendor->id);
+                    ->where('products.vendor_id', $vendor->id);
             })
             ->where('grn.company_code', $activeCompany)
             ->select(
@@ -3080,26 +3000,6 @@ class VendorController extends Controller
         return view('vendor.chargebacks.index', compact('chargebacks', 'vendor'));
     }
 
-    public function payoutsOLD()
-    {
-        $vendor = auth()->user()->vendor;
-        $activeCompany = session('active_company');
-
-        $payouts = VendorPayout::where('vendor_id', $vendor->id)
-            ->where('company_code', $activeCompany)
-            ->orderByDesc('payout_year')->orderByDesc('payout_month')->paginate(12);
-
-        $warehouseCharges = WarehouseCharge::where('vendor_id', $vendor->id)
-            ->where('company_code', $activeCompany)
-            ->latest()->take(10)->get();
-
-        $vendorMonthlyCharges = VendorMonthlyCharge::where('vendor_id', $vendor->id)
-            ->where('company_code', $activeCompany)
-            ->latest()->take(10)->get();
-
-        return view('vendor.payouts.index', compact('payouts', 'vendor', 'warehouseCharges', 'vendorMonthlyCharges'));
-    }
-
     public function payouts()
     {
         $vendor = auth()->user()->vendor;
@@ -3121,15 +3021,15 @@ class VendorController extends Controller
 
 
         $vendorMonthlyCharges = \App\Models\VendorMonthlyCharge::where('vendor_id', $vendor->id)
-                              ->where('company_code', $activeCompany)
-                              ->where('status', 'approved')
-                              ->with('warehouse', 'grn')
-                              ->where(function ($q) {
-                                  $q->where('charge_status', 'active')
-                                    ->orWhereNull('charge_status');
-                              })->latest()
-                               ->take(10)
-                              ->get();
+            ->where('company_code', $activeCompany)
+            ->where('status', 'approved')
+            ->with('warehouse', 'grn')
+            ->where(function ($q) {
+                $q->where('charge_status', 'active')
+                    ->orWhereNull('charge_status');
+            })->latest()
+            ->take(10)
+            ->get();
 
 
         return view('vendor.payouts.index', compact('payouts', 'vendor', 'vendorMonthlyCharges'));
@@ -3173,17 +3073,17 @@ class VendorController extends Controller
         //     ->get();
 
         $warehouseCharges = \App\Models\VendorMonthlyCharge::withoutGlobalScopes()
-                        ->where('vendor_id', $payout->vendor_id)
-                        ->where('company_code', $payout->company_code)
-                        ->where('charge_month', $payout->payout_month)
-                        ->where('charge_year', $payout->payout_year)
-                        ->where('status', 'approved')
-                        ->where(function ($q) {
-                            $q->where('charge_status', 'active')
-                              ->orWhereNull('charge_status');
-                        })
-                        ->with('warehouse')
-                        ->get();
+            ->where('vendor_id', $payout->vendor_id)
+            ->where('company_code', $payout->company_code)
+            ->where('charge_month', $payout->payout_month)
+            ->where('charge_year', $payout->payout_year)
+            ->where('status', 'approved')
+            ->where(function ($q) {
+                $q->where('charge_status', 'active')
+                    ->orWhereNull('charge_status');
+            })
+            ->with('warehouse')
+            ->get();
 
 
         // Chargebacks
@@ -3308,6 +3208,10 @@ class VendorController extends Controller
     {
         $vendor = auth()->user()->vendor;
 
+        if (!$vendor) {
+            return redirect()->route('vendor.dashboard')
+                ->with('error', 'No vendor profile linked to your account.');
+        }
         $activeCompany = session('active_company');
 
         $reports = \App\Models\InspectionReport::whereHas('consignment', fn ($q) => $q->where('vendor_id', $vendor->id))
@@ -3401,5 +3305,78 @@ class VendorController extends Controller
             abort(403);
         }
         return app(\App\Http\Controllers\Finance\FinanceController::class)->downloadPayout($payout);
+    }
+    public function downloadBestSelling(Request $request)
+    {
+        $vendor = auth()->user()->vendor;
+        if (!$vendor) {
+            abort(403);
+        }
+
+        $dateFrom = $request->get('date_from', now()->subDays(30)->toDateString());
+        $dateTo   = $request->get('date_to', now()->toDateString());
+        $cs       = $vendor->activeCompany->currency_symbol ?? '$';
+
+        $items = \App\Models\OrderItem::query()
+            ->whereHas('order', fn ($q) => $q->where('vendor_id', $vendor->id)
+                ->whereBetween('order_date', [$dateFrom, $dateTo])
+                ->where('status', '!=', 'cancelled'))
+            ->selectRaw('product_id, COUNT(DISTINCT order_id) as total_orders, SUM(quantity) as total_qty, AVG(unit_price) as avg_price, SUM(quantity * unit_price) as total_sales')
+            ->groupBy('product_id')
+            ->orderByDesc('total_sales')
+            ->with('product:id,sku,name')
+            ->get();
+
+        $grandTotal = $items->sum('total_sales');
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Top Selling SKUs');
+
+        // Headers
+        $headers = ['A' => '#', 'B' => 'SKU', 'C' => 'Product Name', 'D' => 'Orders', 'E' => 'Sold Qty', 'F' => 'Avg Price', 'G' => 'Total Sales', 'H' => '% of Total'];
+        foreach ($headers as $col => $header) {
+            $sheet->setCellValue("{$col}1", $header);
+        }
+
+
+        // Bold header row
+        $sheet->getStyle('A1:H1')->getFont()->setBold(true);
+
+        // Data rows
+        $row = 2;
+        foreach ($items as $idx => $item) {
+            $product = $item->product;
+            $pct = $grandTotal > 0 ? round(($item->total_sales / $grandTotal) * 100, 1) : 0;
+
+            $sheet->setCellValue("A{$row}", $idx + 1);
+            $sheet->setCellValue("B{$row}", $product->sku ?? '—');
+            $sheet->setCellValue("C{$row}", $product->name ?? '—');
+            $sheet->setCellValue("D{$row}", $item->total_orders);
+            $sheet->setCellValue("E{$row}", $item->total_qty);
+            $sheet->setCellValue("F{$row}", round($item->avg_price, 2));
+            $sheet->setCellValue("G{$row}", round($item->total_sales, 2));
+            $sheet->setCellValue("H{$row}", $pct . '%');
+            $row++;
+        }
+
+        // Summary row
+        $sheet->setCellValue("A{$row}", '');
+        $sheet->setCellValue("F{$row}", 'Grand Total:');
+        $sheet->setCellValue("G{$row}", round($grandTotal, 2));
+        $sheet->getStyle("F{$row}:G{$row}")->getFont()->setBold(true);
+
+        // Auto-width
+        foreach (range('A', 'H') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $fileName = 'Top_Selling_SKUs_' . $dateFrom . '_to_' . $dateTo . '.xlsx';
+        $filePath = storage_path("app/{$fileName}");
+
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer->save($filePath);
+
+        return response()->download($filePath, $fileName)->deleteFileAfterSend(true);
     }
 }

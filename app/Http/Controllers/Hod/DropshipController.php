@@ -9,60 +9,106 @@ use Illuminate\Support\Facades\DB;
 
 class DropshipController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $activeCompany = session('active_company');
 
         $stats = [
             'total_products'  => Product::where('status', 'dropship')->where('company_code', $activeCompany)->count(),
             'total_vendors'   => Product::where('status', 'dropship')->where('company_code', $activeCompany)->distinct('vendor_id')->count('vendor_id'),
-            'total_inventory' => Inventory::whereHas('product', fn ($q) => $q->where('status', 'dropship'))->sum('available_quantity'),
+            'total_inventory' => Inventory::whereHas('product', fn ($q) => $q->where('status', 'dropship')->where('company_code', $activeCompany))->sum('available_quantity'),
         ];
 
         $products = Product::where('status', 'dropship')
             ->where('company_code', $activeCompany)
+            ->when($request->search, function ($q, $search) {
+                $q->where(function ($q) use ($search) {
+                    $q->where('name', 'LIKE', "%{$search}%")
+                      ->orWhere('sku', 'LIKE', "%{$search}%")
+                      ->orWhere('sap_code', 'LIKE', "%{$search}%")
+                      ->orWhere('barcode', 'LIKE', "%{$search}%");
+                });
+            })
+            ->when($request->vendor_id, fn ($q, $v) => $q->where('vendor_id', $v))
+            ->when($request->category_id, fn ($q, $v) => $q->where('category_id', $v))
             ->with('vendor', 'category')
             ->latest()
-            ->paginate(30);
+            ->paginate(30)
+            ->withQueryString();
 
-        $vendors = Vendor::orderBy('company_name')->get();
+        // $vendors = Vendor::where('vendor_type', 'dropship')->orderBy('company_name')->get();
+
+        $vendors = Vendor::whereHas('products', fn ($q) => $q->where('status', 'dropship')->where('company_code', $activeCompany))
+               ->orderBy('company_name')->get();
+
         $warehouses = Warehouse::active()->orderBy('name')->get();
 
         return view('hod.dropship.index', compact('stats', 'products', 'vendors', 'warehouses'));
     }
 
+
     public function downloadProductTemplate()
     {
-        //  $csv = "Vendor Name,SKU,SAP Code,Barcode,Product Name,Description,Hsn & Hts Code,Category,Material,Color,Length (cm),Width (cm),Height (cm),Weight (kg),HSN Code,FOB Price,Currency,Warehouse Name,Quantity\n";
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Product Template');
 
-        $csv = "Vendor Name,Vendor SKU,SAP Code,Barcode,Product Name,Product Description,Hsn & Hts Code,Product Length (In Inches),Product Width (In Inches),Product Height (In Inches),Product Weight(In Kg),Material Composition,Other Material,Color,Product Finish,Category,Sub Category,Qty In Inner Pack,Inner Carton Length(In Inches),Inner Carton Width(In Inches),Inner Carton Height(In Inches),Qty In Master Pack,Master Carton Length(In Inches),Master Carton Width(In Inches),Master Carton Height(In Inches),Master Carton Weight in (Kg),Inventory(Units / Sets),Vendor WSP,EB WSP,Comments\n";
+        $headers = ['Vendor Name', 'Vendor SKU', 'SAP Code', 'Barcode', 'Product Name', 'Product Description', 'Hsn & Hts Code', 'Product Length (In Inches)', 'Product Width (In Inches)', 'Product Height (In Inches)', 'Product Weight(In Kg)', 'Material Composition', 'Other Material', 'Color', 'Product Finish', 'Category', 'Sub Category', 'Qty In Inner Pack', 'Inner Carton Length(In Inches)', 'Inner Carton Width(In Inches)', 'Inner Carton Height(In Inches)', 'Qty In Master Pack', 'Master Carton Length(In Inches)', 'Master Carton Width(In Inches)', 'Master Carton Height(In Inches)', 'Master Carton Weight in (Kg)', 'Inventory(Units / Sets)', 'Vendor WSP', 'EB WSP', 'Comments'];
 
-        //  $csv .= "Glass Artisan Co,DS-SKU-001, SAP-001,BARCODE-001,Handmade Vase,Beautiful glass vase,Home Decor,Glass,Blue,30,15,15,1.2,7013,25.00,USD,US Warehouse,100\n";
+        foreach ($headers as $i => $h) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1);
+            $sheet->setCellValue($col . '1', $h);
+            $sheet->getStyle($col . '1')->getFont()->setBold(true);
+        }
 
-        return response($csv, 200, [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="Dropship-Product-Template.csv"',
-        ]);
+        // Set SKU, SAP Code, Barcode columns as text to prevent exponential notation
+        foreach (['B', 'C', 'D'] as $col) {
+            $sheet->getStyle($col . '2:' . $col . '5000')
+                ->getNumberFormat()->setFormatCode(\PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_TEXT);
+        }
+
+        $filePath = storage_path('app/temp/Dropship-Product-Template.xlsx');
+        @mkdir(dirname($filePath), 0755, true);
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer->save($filePath);
+        $spreadsheet->disconnectWorksheets();
+
+        return response()->download($filePath, 'Dropship-Product-Template.xlsx')->deleteFileAfterSend(true);
     }
-
     public function downloadInventoryTemplate()
     {
-        $products = Product::where('status', 'dropship')->get();
-        $csv = "Vendor SKU,Quantity\n";
-        foreach ($products as $p) {
-            $csv .= "{$p->sku},\n";
-        }
-        // $csv .= "DS-SKU-001,50\nDS-SKU-002,100\n";
+        $activeCompany = session('active_company');
+        $products = Product::where('status', 'dropship')->where('company_code', $activeCompany)->get();
 
-        return response($csv, 200, [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="Dropship-Inventory-Update-Template.csv"',
-        ]);
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Inventory Template');
+
+        $sheet->setCellValue('A1', 'Vendor SKU');
+        $sheet->setCellValue('B1', 'Quantity');
+        $sheet->getStyle('A1:B1')->getFont()->setBold(true);
+
+        // Set SKU column as text
+        $sheet->getStyle('A2:A' . ($products->count() + 1))
+            ->getNumberFormat()->setFormatCode(\PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_TEXT);
+
+        $row = 2;
+        foreach ($products as $p) {
+            $sheet->setCellValueExplicit('A' . $row, $p->sku, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $row++;
+        }
+
+        $filePath = storage_path('app/temp/Dropship-Inventory-Update-Template.xlsx');
+        @mkdir(dirname($filePath), 0755, true);
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer->save($filePath);
+        $spreadsheet->disconnectWorksheets();
+
+        return response()->download($filePath, 'Dropship-Inventory-Update-Template.xlsx')->deleteFileAfterSend(true);
     }
     public function uploadProducts(Request $request)
     {
         $request->validate([
-          //  'company_code' => 'required|in:2000,2100,2200,2400',
             'product_file' => 'required|file|max:10240',
         ]);
 
@@ -146,8 +192,7 @@ class DropshipController extends Controller
             'master_weight_kg' => ['master carton weight in (kg)', 'master carton weight', 'master_weight_kg'],
 
             'currency'    => ['currency'],
-            'warehouse'   => ['warehouse name', 'warehouse', 'warehouse_name'],
-            //  'quantity'    => ['quantity', 'qty', 'stock', 'inventory'],
+            'warehouse'   => ['warehouse name', 'warehouse', 'warehouse_name','warehouse code', 'warehouse_code'],
             'inventory'   => ['inventory', 'stock', 'available'],
             'inventory_units_sets' => ['inventory(units / sets)', 'inventory'],
             'vendor_wsp' => ['vendor wsp', 'vendor_wsp'],
@@ -207,21 +252,32 @@ class DropshipController extends Controller
                 $errors[] = "Row {$rowNum}: Product Name empty.";
                 continue;
             }
-            // if ($qty < 1) {
-            //     $errors[] = "Row {$rowNum}: Invalid quantity.";
-            //     continue;
-            // }
+            // Check if SKU already exists as dropship product
+            $product = Product::withoutGlobalScopes()->where('status', 'dropship')->where('sku', $sku)->where('company_code', $companyCode)->first();
+            $isUpdate = $product && $product->status === 'dropship';
 
-
-            $product = Product::withoutGlobalScopes()->where('sku', $sku)->where('company_code', $companyCode)->first();
-            if ($product) {
-                $errors[] = "Row {$rowNum}: SKU '{$sku}' is already in use.It is used by {$product->name})";
-                continue;
+            // For new products, validate SAP code uniqueness
+            if (!$isUpdate) {
+                $sapCodeCheck = Product::withoutGlobalScopes()->where('status', 'dropship')->where('sap_code', $get($row, 'sap_code'))->where('company_code', $companyCode)->first();
+                if ($sapCodeCheck) {
+                    $errors[] = "Row {$rowNum}: SAP Code '{$get($row, 'sap_code')}' is already in use. It is used by {$sapCodeCheck->name} (SKU: {$sapCodeCheck->sku})";
+                    continue;
+                }
+            } elseif ($isUpdate && $get($row, 'sap_code')) {
+                // For updates, check SAP code isn't used by a DIFFERENT product
+                $sapCodeCheck = Product::withoutGlobalScopes()->where('status', 'dropship')->where('sap_code', $get($row, 'sap_code'))
+                    ->where('company_code', $companyCode)
+                    ->where('id', '!=', $product->id)
+                    ->first();
+                if ($sapCodeCheck) {
+                    $errors[] = "Row {$rowNum}: SAP Code '{$get($row, 'sap_code')}' is already in use by {$sapCodeCheck->name} (SKU: {$sapCodeCheck->sku})";
+                    continue;
+                }
             }
 
-            $sapCode = Product::withoutGlobalScopes()->where('sap_code', $get($row, 'sap_code'))->where('company_code', $companyCode)->first();
-            if ($sapCode) {
-                $errors[] = "Row {$rowNum}: SAP Code '{$get($row, 'sap_code')}' is already in use.It is used by {$sapCode->name} (SKU: {$sapCode->sku})";
+            // If SKU exists but is NOT dropship, reject it
+            if ($product && !$isUpdate) {
+                $errors[] = "Row {$rowNum}: SKU '{$sku}' is already in use by non-dropship product {$product->name}";
                 continue;
             }
 
@@ -231,10 +287,10 @@ class DropshipController extends Controller
                 continue;
             }
 
-            $warehouseName = $get($row, 'warehouse');
-            $warehouse = $warehouseName
-                ? Warehouse::where('name', 'LIKE', "%{$warehouseName}%")->first()
-                : Warehouse::where('company_code', $companyCode)->first();
+            $warehouseCode = $get($row, 'warehouse');
+            $warehouse = $warehouseCode
+                ? Warehouse::where('code', $warehouseCode)->where('company_code', $companyCode)->first()
+                : null;
             if (!$warehouse) {
                 $errors[] = "Row {$rowNum}: No warehouse found.";
                 continue;
@@ -243,10 +299,7 @@ class DropshipController extends Controller
             try {
                 DB::beginTransaction();
 
-                //   $product = Product::where('sku', $sku)->first();
-                //   $isNew = !$product;
                 $productData = [
-                    'sap_code' => $get($row, 'sap_code'),
                     'name' => $productName,
                     'vendor_id' => $vendor->id,
                     'company_code' => $companyCode,
@@ -254,6 +307,9 @@ class DropshipController extends Controller
                     'currency' => $get($row, 'currency') ?: $currency,
                 ];
 
+                if ($get($row, 'sap_code')) {
+                    $productData['sap_code'] = $get($row, 'sap_code');
+                }
                 if ($get($row, 'barcode')) {
                     $productData['barcode'] = $get($row, 'barcode');
                 }
@@ -314,36 +370,40 @@ class DropshipController extends Controller
                     'comments' => ($get($row, 'comments')) ? $get($row, 'comments') : null,
                 ], true);
 
-                // if ($isNew) {
-                $productData['sku'] = $sku;
-                $productData['stock_quantity'] = $qty;
-                // echo '<pre>===';
-                // print_r($header);
-                // print_r($colMap);
-                // print_r($productData);
-                // echo '</pre>';
-                // exit;
-                $product = Product::create($productData);
-                $created++;
-                // } else {
-                //     $product->update($productData);
-                //     $product->increment('stock_quantity', $qty);
-                //     $updated++;
+                if ($isUpdate) {
+                    // Update existing dropship product with all provided info
+                    $product->update($productData);
+                    // if ($qty > 0) {
+                    //     $product->update(['stock_quantity' => Inventory::where('product_id', $product->id)->sum('quantity') + $qty]);
+                    // }
+                    $updated++;
+                } else {
+                    // Create new dropship product
+                    $productData['sku'] = $sku;
+                    $productData['stock_quantity'] = $qty;
+                    $product = Product::create($productData);
+                    $created++;
+
+                    // Handle inventory
+                    $inventory = Inventory::firstOrCreate(
+                        ['product_id' => $product->id, 'warehouse_id' => $warehouse->id, 'company_code' => $companyCode],
+                        ['quantity' => 0, 'reserved_quantity' => 0, 'available_quantity' => 0, 'received_date' => now()]
+                    );
+
+                }
+
+
+
+                // if ($qty > 0) {
+                //     $inventory->increment('quantity', $qty);
+                //     $inventory->increment('available_quantity', $qty);
+
+                //     InventoryLog::record($inventory, $isUpdate ? 'dropship_update' : 'dropship_inward', $qty, [
+                //         'description' => ($isUpdate ? "Dropship update" : "Dropship upload") . ": {$qty} units of {$sku}",
+                //         'reference_type' => 'dropship_upload',
+                //         'reference_code' => "DS-" . now()->format('YmdHis'),
+                //     ]);
                 // }
-
-                $inventory = Inventory::firstOrCreate(
-                    ['product_id' => $product->id, 'warehouse_id' => $warehouse->id, 'company_code' => $companyCode],
-                    ['quantity' => 0, 'reserved_quantity' => 0, 'available_quantity' => 0, 'received_date' => now()]
-                );
-
-                $inventory->increment('quantity', $qty);
-                $inventory->increment('available_quantity', $qty);
-
-                InventoryLog::record($inventory, 'dropship_inward', $qty, [
-                    'description' => "Dropship upload: {$qty} units of {$sku}",
-                    'reference_type' => 'dropship_upload',
-                    'reference_code' => "DS-" . now()->format('YmdHis'),
-                ]);
 
                 DB::commit();
             } catch (\Exception $e) {
@@ -357,7 +417,6 @@ class DropshipController extends Controller
     public function updateInventory(Request $request)
     {
         $request->validate([
-            'warehouse_id'   => 'required|exists:warehouses,id',
             'inventory_file' => 'required|file|max:10240',
             'update_mode'    => 'required|in:add,set',
         ]);
@@ -391,8 +450,6 @@ class DropshipController extends Controller
                 return back()->with('error', 'File must have "Vendor SKU" and "Quantity" columns.');
             }
 
-            //    $companyCode = $request->company_code;
-            $warehouseId = $request->warehouse_id;
             $mode = $request->update_mode;
             $updated = 0;
             $errors = [];
@@ -410,19 +467,22 @@ class DropshipController extends Controller
                     continue;
                 }
 
-                $product = Product::withoutGlobalScopes()->where('sku', $sku)->where('company_code', $activeCompany)->first();
+                $product = Product::withoutGlobalScopes()->where('sku', $sku)->where('status', 'dropship')->where('company_code', $activeCompany)->first();
 
-                //$product = Product::where('sku', $sku)->first();
                 if (!$product) {
                     $errors[] = "Row {$rowNum}: SKU '{$sku}' not found.";
                     continue;
                 }
-                //$companyCode =  $product->company_code;
 
-                $inventory = Inventory::firstOrCreate(
-                    ['product_id' => $product->id, 'warehouse_id' => $warehouseId, 'company_code' => $activeCompany],
-                    ['quantity' => 0, 'reserved_quantity' => 0, 'available_quantity' => 0, 'received_date' => now()]
-                );
+                // Get warehouse from product's existing inventory record
+                $inventory = Inventory::where('product_id', $product->id)
+                    ->where('company_code', $activeCompany)
+                    ->first();
+
+                if (!$inventory) {
+                    $errors[] = "Row {$rowNum}: No inventory record found for SKU '{$sku}'.";
+                    continue;
+                }
 
                 try {
                     DB::beginTransaction();
@@ -496,48 +556,57 @@ class DropshipController extends Controller
         }
         return $rows;
     }
+
     public function downloadProducts()
     {
-
         $activeCompany = session('active_company');
+        $products = Product::withoutGlobalScopes()->where('status', 'dropship')->where('company_code', $activeCompany)->with('vendor', 'category')->orderBy('sku')->get();
 
-        //  $products = Product::where('status', 'dropship')->with('vendor')->orderBy('sku')->get();
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Dropship Products');
 
-        $products = Product::withoutGlobalScopes()->where('status', 'dropship')->where('company_code', $activeCompany)->with('vendor')->orderBy('sku')->get();
+        $headers = ['SKU', 'Product Name', 'Vendor Name', 'Description', 'Category', 'Material', 'Color', 'Length (inch)', 'Width (inch)', 'Height (inch)', 'Weight (kg)', 'CBM', 'HSN Code', 'EB Price','Vendor Price', 'Currency', 'SAP Code', 'Company Code', 'Created'];
 
-        $csv = "SKU,Product Name,Vendor Name,Description,Category,Material,Color,Length (inch),Width (inch),Height (inch),Weight (kg),CBM,HSN Code,FOB Price,Currency,SAP Code,Stock Qty,Company Code,Status,Created\n";
-
-        foreach ($products as $p) {
-            $csv .= implode(',', [
-                '"' . ($p->sku ?? '') . '"',
-                '"' . str_replace('"', '""', $p->name ?? '') . '"',
-                '"' . str_replace('"', '""', $p->vendor->company_name ?? '') . '"',
-                '"' . str_replace('"', '""', substr($p->description ?? '', 0, 100)) . '"',
-                '"' . ($p->category->name ?? '') . '"',
-                '"' . ($p->material ?? '') . '"',
-                '"' . ($p->color ?? '') . '"',
-                $p->length ?? '',
-                $p->width ?? '',
-                $p->height ?? '',
-                $p->weight ?? '',
-                $p->cbm ?? '',
-                '"' . ($p->hsn_code ?? '') . '"',
-                number_format(floatval($p->fob_price ?? 0), 2, '.', ''),
-                $p->currency ?? 'USD',
-                '"' . ($p->sap_code ?? '') . '"',
-                $p->stock_quantity ?? 0,
-                $p->company_code ?? '',
-                $p->status ?? '',
-                $p->created_at?->format('Y-m-d') ?? '',
-            ]) . "\n";
+        foreach ($headers as $i => $h) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1);
+            $sheet->setCellValue($col . '1', $h);
+            $sheet->getStyle($col . '1')->getFont()->setBold(true);
         }
 
-        return response($csv, 200, [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="Dropship-Products-' . now()->format('Y-m-d') . '.csv"',
-        ]);
-    }
+        $row = 2;
+        foreach ($products as $p) {
+            $sheet->setCellValueExplicit('A' . $row, $p->sku ?? '', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValue('B' . $row, $p->name ?? '');
+            $sheet->setCellValue('C' . $row, $p->vendor->company_name ?? '');
+            $sheet->setCellValue('D' . $row, substr($p->description ?? '', 0, 100));
+            $sheet->setCellValue('E' . $row, $p->category->name ?? '');
+            $sheet->setCellValue('F' . $row, $p->material ?? '');
+            $sheet->setCellValue('G' . $row, $p->color ?? '');
+            $sheet->setCellValue('H' . $row, $p->length ?? '');
+            $sheet->setCellValue('I' . $row, $p->width ?? '');
+            $sheet->setCellValue('J' . $row, $p->height ?? '');
+            $sheet->setCellValue('K' . $row, $p->weight ?? '');
+            $sheet->setCellValue('L' . $row, $p->cbm ?? '');
+            $sheet->setCellValueExplicit('M' . $row, $p->hsn_code ?? '', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValue('N' . $row, floatval($p->eb_wsp ?? 0));
+            $sheet->setCellValue('O' . $row, floatval($p->vendor_wsp ?? 0));
+            $sheet->setCellValue('P' . $row, $p->currency ?? 'USD');
+            $sheet->setCellValueExplicit('Q' . $row, $p->sap_code ?? '', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValue('R' . $row, $p->company_code ?? '');
+            $sheet->setCellValue('T' . $row, $p->created_at?->format('Y-m-d') ?? '');
+            $row++;
+        }
 
+        $fileName = 'Dropship-Products-' . now()->format('Y-m-d') . '.xlsx';
+        $filePath = storage_path('app/temp/' . $fileName);
+        @mkdir(dirname($filePath), 0755, true);
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer->save($filePath);
+        $spreadsheet->disconnectWorksheets();
+
+        return response()->download($filePath, $fileName)->deleteFileAfterSend(true);
+    }
     public function downloadInventory(Request $request)
     {
         $activeCompany = session('active_company');
@@ -547,25 +616,66 @@ class DropshipController extends Controller
             ->when($request->warehouse_id, fn ($q, $v) => $q->where('warehouse_id', $v))
             ->get();
 
-        $csv = "SKU,Product Name,Vendor Name,Warehouse,Quantity,Reserved,Available,Received Date,Company Code\n";
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Dropship Inventory');
 
-        foreach ($inventory as $inv) {
-            $csv .= implode(',', [
-                '"' . ($inv->product->sku ?? '') . '"',
-                '"' . str_replace('"', '""', $inv->product->name ?? '') . '"',
-                '"' . str_replace('"', '""', $inv->product->vendor->company_name ?? '') . '"',
-                '"' . ($inv->warehouse->name ?? '') . '"',
-                $inv->quantity ?? 0,
-                $inv->reserved_quantity ?? 0,
-                $inv->available_quantity ?? 0,
-                $inv->received_date?->format('Y-m-d') ?? '',
-                $inv->company_code ?? '',
-            ]) . "\n";
+        $headers = ['SKU', 'Product Name', 'Vendor Name', 'Warehouse', 'Quantity', 'Reserved', 'Available', 'Received Date', 'Company Code'];
+        foreach ($headers as $i => $h) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1);
+            $sheet->setCellValue($col . '1', $h);
+            $sheet->getStyle($col . '1')->getFont()->setBold(true);
         }
 
-        return response($csv, 200, [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="Dropship-Inventory-' . now()->format('Y-m-d') . '.csv"',
-        ]);
+        $row = 2;
+        foreach ($inventory as $inv) {
+            $sheet->setCellValueExplicit('A' . $row, $inv->product->sku ?? '', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValue('B' . $row, $inv->product->name ?? '');
+            $sheet->setCellValue('C' . $row, $inv->product->vendor->company_name ?? '');
+            $sheet->setCellValue('D' . $row, $inv->warehouse->name ?? '');
+            $sheet->setCellValue('E' . $row, $inv->quantity ?? 0);
+            $sheet->setCellValue('F' . $row, $inv->reserved_quantity ?? 0);
+            $sheet->setCellValue('G' . $row, $inv->available_quantity ?? 0);
+            $sheet->setCellValue('H' . $row, $inv->received_date?->format('Y-m-d') ?? '');
+            $sheet->setCellValue('I' . $row, $inv->company_code ?? '');
+            $row++;
+        }
+
+        $fileName = 'Dropship-Inventory-' . now()->format('Y-m-d') . '.xlsx';
+        $filePath = storage_path('app/temp/' . $fileName);
+        @mkdir(dirname($filePath), 0755, true);
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer->save($filePath);
+        $spreadsheet->disconnectWorksheets();
+
+        return response()->download($filePath, $fileName)->deleteFileAfterSend(true);
+    }
+
+    public function inventory(Request $request)
+    {
+        $activeCompany = session('active_company');
+
+        $inventory = Inventory::whereHas('product', fn ($q) => $q->where('status', 'dropship')->where('company_code', $activeCompany))
+            ->with('product.vendor', 'warehouse')
+            ->when($request->search, fn ($q, $v) => $q->whereHas('product', fn ($q2) => $q2->where('name', 'like', "%{$v}%")->orWhere('sku', 'like', "%{$v}%")))
+            ->when($request->vendor_id, fn ($q, $v) => $q->whereHas('product', fn ($q2) => $q2->where('vendor_id', $v)))
+            ->when($request->warehouse_id, fn ($q, $v) => $q->where('warehouse_id', $v))
+            ->when($request->stock_status, function ($q, $v) {
+                if ($v === 'in_stock') {
+                    return $q->where('available_quantity', '>', 0);
+                }
+                if ($v === 'out_of_stock') {
+                    return $q->where('available_quantity', '<=', 0);
+                }
+            })
+            ->latest()
+            ->paginate(30)
+            ->withQueryString();
+
+        $vendors = Vendor::whereHas('products', fn ($q) => $q->where('status', 'dropship')->where('company_code', $activeCompany))
+            ->orderBy('company_name')->get();
+        $warehouses = Warehouse::active()->orderBy('name')->get();
+
+        return view('hod.dropship.inventory', compact('inventory', 'vendors', 'warehouses'));
     }
 }

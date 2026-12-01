@@ -51,6 +51,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('admin/vendor-access', [AdminController::class, 'vendorAccess'])->name('admin.vendor-access');
         Route::get('admin/vendors/{vendor}/impersonate', [AdminController::class, 'impersonateVendor'])->name('admin.vendors.impersonate');
 
+Route::get('admin/dashboard', [AdminController::class, 'dashboard'])->name('admin.dashboard');
+
         // ── Masters ──
         Route::get('admin/categories', [AdminController::class, 'categories'])->name('admin.categories');
         Route::post('admin/categories', [AdminController::class, 'storeCategory'])->name('admin.categories.store');
@@ -65,7 +67,6 @@ Route::middleware(['auth'])->group(function () {
 
     // ADMIN
     Route::prefix('admin')->name('admin.')->middleware('user.type:admin')->group(function () {
-        Route::get('dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
 
         Route::post('users/{user}/reset-password', [AdminController::class, 'resetUserPassword'])->name('users.reset-password');
 
@@ -117,7 +118,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // VENDOR (External)
-    Route::prefix('vendor')->name('vendor.')->middleware('user.type:external')->group(function () {
+    Route::prefix('vendor')->name('vendor.')->middleware('user.type:external,internal,admin')->group(function () {
         // Always accessible (before KYC approval)
         Route::get('dashboard', [VendorController::class, 'dashboard'])->name('dashboard');
         Route::get('kyc', [VendorController::class, 'kycForm'])->name('kyc');
@@ -169,6 +170,8 @@ Route::middleware(['auth'])->group(function () {
             Route::get('payouts/{payout}/download', [VendorController::class, 'downloadPayout'])->name('payouts.download');
 
             Route::get('dashboard/sales-chart', [VendorController::class, 'salesChartData'])->name('dashboard.sales-chart');
+
+            Route::get('best-selling/download', [VendorController::class, 'downloadBestSelling'])->name('best-selling.download');
 
         });
     });
@@ -327,6 +330,7 @@ Route::middleware(['auth'])->group(function () {
     // SALES
 
     Route::prefix('sales')->name('sales.')->middleware('user.type:internal,admin', 'department:sales')->group(function () {
+                Route::get('upload-errors/download', [SalesController::class, 'downloadUploadErrors'])->name('upload-errors.download');
         Route::get('dashboard', [SalesController::class, 'dashboard'])->name('dashboard');
         Route::get('orders', [SalesController::class, 'orders'])->name('orders');
         Route::get('orders/download', [SalesController::class, 'downloadOrders'])->name('orders.download');
@@ -365,6 +369,7 @@ Route::middleware(['auth'])->group(function () {
 
         Route::post('orders/upload-to-be-shipped-csv', [SalesController::class, 'uploadToBeShippedCsv'])->name('orders.upload-to-be-shipped-csv');
         Route::post('orders/upload-store-pickup-csv', [SalesController::class, 'uploadStorePickupCsv'])->name('orders.upload-store-pickup-csv');
+
 
 
         Route::post('amazon/pull', [SalesController::class, 'pullAmazonOrders'])->name('amazon.pull');

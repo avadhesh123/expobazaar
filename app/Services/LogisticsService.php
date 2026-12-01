@@ -529,10 +529,10 @@ class LogisticsService
 
         $consignment->update(['total_value' => $totalValue]);
 
-        \App\Models\ActivityLog::log('updated', 'consignment', $consignment, null, [
-            'total_value' => $totalValue,
-            'items_count' => $liveSheet->items->count(),
-        ], "Consignment {$consignmentNumber} total value updated to {$totalValue}");
+        // \App\Models\ActivityLog::log('updated', 'consignment', $consignment, null, [
+        //     'total_value' => $totalValue,
+        //     'items_count' => $liveSheet->items->count(),
+        // ], "Consignment {$consignmentNumber} total value updated to {$totalValue}");
 
         return $totalValue;
     }

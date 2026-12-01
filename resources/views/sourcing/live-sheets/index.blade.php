@@ -104,7 +104,7 @@
                                     <button type="submit" class="btn btn-success btn-sm"><i class="fas fa-lock"></i> Approve & Lock</button>
                                 </form>
                             @endif -->
-                                @if(\App\Services\PermissionService::can(auth()->user(), ' live-sheet.create')) 
+                                @if(\App\Services\PermissionService::can(auth()->user(), 'sourcing.live-sheet.update')) 
                                     @if(($ls->status === 'submitted' || $ls->status === 'unlocked') && !$ls->is_locked)
                                         @if($ls->canBeLocked() || $ls->unlocked_by > 0)
                                         <form method="POST" action="{{ route('sourcing.live-sheets.approve', $ls) }}" style="display:inline;" onsubmit="return confirm('Approve and lock this live sheet?')">

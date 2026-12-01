@@ -433,8 +433,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Update when date changes / Apply clicked
     document.getElementById('btnLoadSalesChart').addEventListener('click', loadSalesChart);
-    document.getElementById('sales_from').addEventListener('change', loadSalesChart);
-    document.getElementById('sales_to').addEventListener('change', loadSalesChart);
+   //document.getElementById('sales_from').addEventListener('change', loadSalesChart);
+   // document.getElementById('sales_to').addEventListener('change', loadSalesChart);
 });
 </script>
 @endsection

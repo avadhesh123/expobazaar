@@ -29,7 +29,11 @@
                     <div class="form-group"><label>Contact Phone</label><input type="text" name="contact_phone"></div>
                 </div>
                 <div class="form-group"><label>Address</label><textarea name="address" rows="2"></textarea></div>             
+                 @if(\App\Services\PermissionService::can(auth()->user(), 'admin.warehouses.create'))
                 <button type="submit" class="btn btn-primary"><i class="fas fa-save" style="margin-right:.3rem;"></i> Create Warehouse</button>
+                @else
+                <span style="font-size:.7rem;color:red;">You are not authorized to create warehouses.</span>
+                @endif
             </form>
         </div>
     </div>

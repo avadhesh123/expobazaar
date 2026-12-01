@@ -3,6 +3,21 @@
 @section('page-title', 'Upload Sales Data')
 
 @section('content')
+@if(session('error_file'))
+<div style="padding:.75rem 1.2rem;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;">
+    <div>
+        <span style="font-size:.85rem;color:#991b1b;font-weight:600;">
+            <i class="fas fa-exclamation-triangle" style="margin-right:.4rem;"></i>
+            {{ session('error_count') }} error(s) found during upload
+        </span>
+        <span style="font-size:.75rem;color:#b91c1c;margin-left:.5rem;">Download the report to see all errors with row numbers.</span>
+    </div>
+    <a href="{{ route('sales.upload-errors.download', ['file' => session('error_file')]) }}"
+       class="btn btn-sm" style="background:#dc2626;color:#fff;font-size:.78rem;padding:.35rem .75rem;border-radius:6px;text-decoration:none;">
+        <i class="fas fa-download" style="margin-right:.3rem;"></i> Download Error Report
+    </a>
+</div>
+@endif
 <div style="display:flex;gap:.5rem;margin-bottom:1.25rem;">
     <a href="{{ route('sales.orders') }}" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> Orders</a>
     <a href="{{ route('sales.download-template') }}" class="btn btn-secondary btn-sm"><i class="fas fa-download"></i> Download Template</a>

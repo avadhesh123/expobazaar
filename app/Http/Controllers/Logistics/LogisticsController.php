@@ -59,7 +59,7 @@ class LogisticsController extends Controller
 
         $totalCbm = $consignments->sum('total_cbm');
 
-      //  $this->logisticsService->updateConsignmentValue('CON-2100-US-00002');
+      echo '======'.  $this->logisticsService->updateConsignmentValue('CON-2100-US-00018');
 
         return view('logistics.container-planning', compact('consignments', 'totalCbm', 'activeCode'));
     }
