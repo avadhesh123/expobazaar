@@ -67,7 +67,7 @@
                             <!-- Admin sees all companies -->
                                 <option value="2100" {{ (old('company_code', request('company_code'))) === '2100' ? 'selected' : '' }}>2100 ExpoBazaar US</option>
                                 <option value="2200" {{ (old('company_code', request('company_code'))) === '2200' ? 'selected' : '' }}>2200 ExpoBazaar EU</option>
-                                <option value="2400" {{ (old('company_code', request('company_code'))) === '2400' ? 'selected' : '' }}>2400 ExpoBazaar UK</option>
+                                <option value="2300" {{ (old('company_code', request('company_code'))) === '2300' ? 'selected' : '' }}>2300 ExpoBazaar UK</option>
                             @else               
                             <!-- Normal user sees only assigned companies -->
                            @foreach($allowedCompanies as $code)
@@ -80,8 +80,8 @@
                                         @case('2200')
                                             2200 ExpoBazaar EU
                                             @break
-                                        @case('2400')
-                                            2400 ExpoBazaar UK
+                                        @case('2300')
+                                            2300 ExpoBazaar UK
                                             @break
                                         @default
                                             {{ $code }}

@@ -253,9 +253,9 @@
                    $companyLabels = [ 
     '2100' => '<img src="https://flagcdn.com/w40/us.png" width="25" alt="United States" style="float: left;margin-right: 2px;margin-top: 2px;"> ExpoBazaar USA', 
     '2200' => '<img src="https://flagcdn.com/w40/eu.png" width="25" alt="European Union" style="float: left;margin-right: 2px;margin-top: 2px;"> ExpoBazaar EU', 
-    '2400' => '<img src="https://flagcdn.com/w40/gb.png" width="25" alt="United Kingdom" style="float: left;margin-right: 2px;margin-top: 2px;"> ExpoBazaar UK' 
+    '2300' => '<img src="https://flagcdn.com/w40/gb.png" width="25" alt="United Kingdom" style="float: left;margin-right: 2px;margin-top: 2px;"> ExpoBazaar UK' 
     ];
-                   $companyColors = ['2100' => '#1e40af', '2200' => '#16a34a','2400' => '#dc2626'];  
+                   $companyColors = ['2100' => '#1e40af', '2200' => '#16a34a','2300' => '#dc2626'];  
                 @endphp
                 <div style="padding:.25rem .6rem;background:{{ $companyColors[$activeCode] ?? '#64748b' }}15;border:1px solid {{ $companyColors[$activeCode] ?? '#64748b' }}40;border-radius:6px;font-size:.72rem;font-weight:700;color:{{ $companyColors[$activeCode] ?? '#64748b' }};">
                     {!! $companyLabels[$activeCode] ?? '🌐 All' !!} · {{ $activeCode ?? '' }} 
@@ -289,8 +289,8 @@
                         @php
                             $userCodes = auth()->user()->company_codes ?? [];
                             if (is_string($userCodes)) $userCodes = json_decode($userCodes, true) ?? [];
-                            if (auth()->user()->isAdmin()) $userCodes = ['2100', '2200', '2400']; // Admin can switch to all companies
-                            $companyNames = [ '2100' => '🇺🇸 ExpoBazaar USA', '2200' => '🇪🇺 ExpoBazaar EU','2400' => '🇬🇧 ExpoBazaar UK'];
+                            if (auth()->user()->isAdmin()) $userCodes = ['2100', '2200', '2300']; // Admin can switch to all companies
+                            $companyNames = [ '2100' => '🇺🇸 ExpoBazaar USA', '2200' => '🇪🇺 ExpoBazaar EU','2300' => '🇬🇧 ExpoBazaar UK'];
                         @endphp
                         <div style="padding:.5rem 1rem;border-bottom:1px solid #f1f5f9;">
                             <div style="font-size:.6rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:.35rem;">Switch Company</div>
@@ -582,7 +582,23 @@ function renderSkuResults(data) {
 }
 </script>
 @endif
+<script>
+// Preserve sidebar scroll position across page loads
+(function() {
+    var sidebar = document.querySelector('.sidebar');
+    if (!sidebar) return;
 
+    var key = 'sidebar_scroll';
+    var saved = sessionStorage.getItem(key);
+    if (saved !== null) {
+        sidebar.scrollTop = parseInt(saved, 10);
+    }
+
+    window.addEventListener('beforeunload', function() {
+        sessionStorage.setItem(key, sidebar.scrollTop);
+    });
+})();
+</script>
 </body>
 
 </html>

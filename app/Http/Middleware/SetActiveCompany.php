@@ -42,7 +42,7 @@ class SetActiveCompany
         }
 
         // Share globally
-        $currencyMap = ['2000' => ['INR', '₹'], '2100' => ['USD', '$'], '2200' => ['EUR', '€'], '2400' => ['GBP', '£']];
+        $currencyMap = ['2000' => ['INR', '₹'], '2100' => ['USD', '$'], '2200' => ['EUR', '€'], '2300' => ['GBP', '£']];
         $currencyInfo = $currencyMap[$active] ?? ['USD', '$'];
 
         view()->share('activeCompany', $active);

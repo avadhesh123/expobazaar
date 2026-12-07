@@ -20,7 +20,7 @@ class ActiveCompany
         return match(self::code()) {            
             '2100' => 'ExpoBazaar USA',
             '2200' => 'ExpoBazaar EU',
-            '2400' => 'ExpoBazaar UK',
+            '2300' => 'ExpoBazaar UK',
              default => 'All Companies',
         };
     }
@@ -33,7 +33,7 @@ class ActiveCompany
         return match(self::code()) {
             '2100' => '🇺🇸 ExpoBazaar USA',
             '2200' => '🇪🇺 ExpoBazaar EU',
-            '2400' => '🇬🇧 ExpoBazaar UK',
+            '2300' => '🇬🇧 ExpoBazaar UK',
             default => '🌐 All',
         };
     }
@@ -45,7 +45,7 @@ class ActiveCompany
     {
         return match(self::code()) {
             '2200' => '€',
-            '2400' => '£',
+            '2300' => '£',
             default => '$',
         };
     }
@@ -58,7 +58,7 @@ class ActiveCompany
         return match(self::code()) {
             '2000' => 'INR',
             '2200' => 'EUR',
-            '2400' => 'GBP',
+            '2300' => 'GBP',
             default => 'USD',
         };
     }

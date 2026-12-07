@@ -94,7 +94,7 @@ class AdminController extends Controller
             'user_type'       => 'required|in:internal,admin,external',
             'department'      => 'nullable|required_if:user_type,internal|in:sourcing,logistics,cataloguing,sales,finance,hod',
             'company_codes'   => 'required|array|min:1',
-            'company_codes.*' => 'in:2100,2200,2400',
+            'company_codes.*' => 'in:2100,2200,2300',
             'roles'           => 'nullable|array',
             'roles.*'         => 'exists:roles,id',
             'status'          => 'nullable|in:active,inactive',
@@ -140,7 +140,7 @@ class AdminController extends Controller
             'user_type'       => 'required|in:internal,admin,external',
             'department'      => 'nullable|required_if:user_type,internal|in:sourcing,logistics,cataloguing,sales,finance,hod',
             'company_codes'   => 'required|array|min:1',
-            'company_codes.*' => 'in:2000,2100,2200,2400',
+            'company_codes.*' => 'in:2000,2100,2200,2300',
             'roles'           => 'nullable|array',
             'roles.*'         => 'exists:roles,id',
             'status'          => 'required|in:active,inactive,suspended',
@@ -906,7 +906,7 @@ class AdminController extends Controller
         }
 
         $activeCompany = session('active_company');
-        $companyLabels = ['2100' => 'US', '2200' => 'EU', '2400' => 'UK'];
+        $companyLabels = ['2100' => 'US', '2200' => 'EU', '2300' => 'UK'];
 
         $products = \App\Models\Product::withoutGlobalScopes()
             ->where(function ($query) use ($q) {

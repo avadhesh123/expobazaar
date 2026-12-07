@@ -167,7 +167,7 @@ class Vendor extends Model
             '2000' => 'VIN',
             '2100' => 'VUS',
             '2200' => 'VEU',
-            '2400' => 'VGB',
+            '2300' => 'VGB',
             default => 'VXX',
         };
         $lastVendor = self::where('company_code', $companyCode)->orderBy('id', 'desc')->first();

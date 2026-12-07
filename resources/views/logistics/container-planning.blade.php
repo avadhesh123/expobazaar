@@ -75,8 +75,8 @@
                     </select></div>
                 <div><label style="font-size:.7rem;font-weight:600;color:#64748b;display:block;margin-bottom:.25rem;">Company</label>
 
-                    <span style="padding:.15rem .4rem;background:{{ $activeCode === '2400' ? '#dcfce7' : ($activeCode === '2100' ? '#dbeafe' : '#fef3c7') }};border-radius:5px;font-size:.78rem;font-weight:600;">
-                        {{ $activeCode === '2400' ? '🇬🇧 2400 UK' : ($activeCode === '2100' ? '🇺🇸 2100 USA' : '🇪🇺 2200 EU') }}
+                    <span style="padding:.15rem .4rem;background:{{ $activeCode === '2300' ? '#dcfce7' : ($activeCode === '2100' ? '#dbeafe' : '#fef3c7') }};border-radius:5px;font-size:.78rem;font-weight:600;">
+                        {{ $activeCode === '2300' ? '🇬🇧 2300 UK' : ($activeCode === '2100' ? '🇺🇸 2100 USA' : '🇪🇺 2200 EU') }}
                     </span>
                     <input type="hidden" name="company_code" value="{{ $activeCode }}">
                 </div>

@@ -11,7 +11,7 @@ class CompanyServiceProvider extends ServiceProvider
     {
         View::composer('*', function ($view) {
             $activeCompany = session('active_company');
-            $currencyMap = ['2000' => ['INR', '₹'], '2100' => ['USD', '$'], '2200' => ['EUR', '€'], '2400' => ['GBP', '£']];
+            $currencyMap = ['2000' => ['INR', '₹'], '2100' => ['USD', '$'], '2200' => ['EUR', '€'], '2300' => ['GBP', '£']];
             $currencyInfo = $currencyMap[$activeCompany] ?? ['USD', '$'];
 
             $view->with([

@@ -41,7 +41,7 @@ class SourcingController extends Controller
             'company_name'   => 'required|string|max:255',
             'contact_person' => 'required|string|max:255',
             'email'          => 'required|email|unique:users,email',
-            'company_code'   => 'required|in:2000,2100,2200,2400',
+            'company_code'   => 'required|in:2000,2100,2200,2300',
         ], [
             'email.unique' => 'This email is already registered in the system. Please use a different email address.',
         ]);
@@ -553,7 +553,7 @@ class SourcingController extends Controller
         $country = match ($liveSheet->company_code) {
             '2100' => 'US',
             '2200' => 'EU',
-            '2400' => 'GB',
+            '2300' => 'GB',
             default => 'IN',
         };
 
